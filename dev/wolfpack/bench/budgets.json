@@ -1,0 +1,24 @@
+{
+  "_source": "SPEC.md, sections 2.1 and 16.1. Change a limit only with a reason in the commit message.",
+  "passive_tokens": 1000,
+  "max_listed_skills": 1,
+  "skill_desc_chars": 600,
+  "agent_desc_chars": 300,
+  "max_agents": 4,
+  "skill_body_lines": 150,
+  "playbook_lines": 120,
+  "pack_index_lines": 60,
+  "allow_preloads": false,
+  "max_hook_handlers": 7,
+  "digest_chars": 1200,
+  "digest_chars_empty": 240,
+  "digest_chars_uninitialized": 0,
+  "agent_body_chars": {
+    "default": 2000,
+    "verifier": 4000
+  },
+  "passive_chars": 1700,
+  "skill_body_chars": 8000,
+  "task_lines": 150,
+  "agent_start_chars": 10000
+}

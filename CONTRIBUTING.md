@@ -1,0 +1,68 @@
+# Contributing
+
+Needs Python 3.11 or newer, git, `make` and Claude Code. The scripts use only Python's standard library.
+
+## Commands
+
+`make` lists them. `make <verb>` works on every plugin, and `make <verb>-<plugin>` on one:
+
+```bash
+make check
+make test-wolfpack
+make package-gemini-use
+```
+
+A new folder in `plugins/` gets every command without a change to the `Makefile`. Put its tests in `dev/<plugin>/tests/`, and commands that only it needs in `dev/<plugin>/plugin.mk`.
+
+## Pull requests
+
+1. Work on a branch, and keep one subject in one pull request.
+2. Run `make format` and `make check`. CI runs the same checks on the oldest and the newest Python that we support, and a pull request is merged only when they pass.
+3. Start the commit title with its kind: `feat:`, `fix:`, `refactor:`, `docs:`, `test:` or `chore:`.
+
+A change in behavior needs a test. A new plugin also needs an entry in `.claude-plugin/marketplace.json`, with the same description as its `plugin.json`, and a `README.md`, `CHANGELOG.md` and `LICENSE`.
+
+[CLAUDE.md](CLAUDE.md) gives the same rules to Claude Code, which reads it by itself in this folder.
+
+## Versions
+
+The version in `plugin.json` decides whether users get an update: Claude Code keeps its copy until that string changes. So every change to a plugin that reaches `main` needs a new version, and `make check` fails without one. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
+
+| Step | When | Before 1.0.0 |
+|---|---|---|
+| `major` | Something users rely on is removed, renamed or works differently | Use `minor` |
+| `minor` | A new command, skill, tool or option | Use `minor` |
+| `patch` | A fix, better wording, documentation | Use `patch` |
+
+What users rely on: the names of commands, skills, agents and MCP tools, their arguments, the settings, and the files a plugin writes.
+
+1. Describe the change in the plugin's `CHANGELOG.md`, under `## [Unreleased]`.
+2. Run the bump. It changes the number in every file that has it, and dates the changelog entry:
+
+   ```bash
+   make bump-wolfpack V=patch
+   ```
+
+3. After a Wolfpack bump, also run `make scaffolds-wolfpack`.
+
+## Releases
+
+A push to `main` runs the checks. When they pass, CI makes a GitHub release for each version that has none, with the tag `<plugin>--v<version>`, the changelog entry and the zip file. `make versions` shows what is not released yet. `make release` does the same from your computer.
+
+Users of the marketplace do not need the releases; they get the files on `main`. A release adds a zip for people without the marketplace, a fixed point to go back to, and the tag that Claude Code needs when another plugin depends on a range of versions.
+
+## File format
+
+`make format` fixes the layout of every `.md` and `LICENSE` file, and `make lint` checks it. The one exception is `plugins/wolfpack/templates/`, which Wolfpack's code reads line by line.
+
+- UTF-8, LF line ends, one line end at the end of the file, no spaces at the end of a line
+- One blank line around headings, lists, tables and code blocks, and never two
+- `-` for bullets, `|---|` under a table heading, and a language on each code block
+
+Everything is in English. The exceptions are data: the labels that Gemini shows in another language, and test input that checks such letters. `make check` finds letters from other alphabets; the files that may have them are listed in `tests/test_marketplace.py`.
+
+Files that people read have a fixed structure:
+
+- `README.md` of a plugin: the name, what it does, `Install`, the plugin's own sections, `Develop`, `License`.
+- `CHANGELOG.md`: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security`.
+- `LICENSE` of a plugin: the text of the root `LICENSE`, then the plugin's third-party content, if any.

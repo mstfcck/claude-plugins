@@ -1,0 +1,46 @@
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+
+# Build output and caches (also inside fixtures)
+.gradle/
+build/
+dist/
+*.log
+
+# Local Claude Code state
+.claude/settings.local.json
+.claude/scheduled_tasks.*
+.claude/.cc-writes/
+.claude/worktrees/
+.wolfpack/state/
+
+# Eval and benchmark output (costly to regenerate, but local)
+dev/wolfpack/bench/out/
+plugins/*/evals/results/
+
+# Plugin archives (the source lives in plugins/)
+*.zip
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key

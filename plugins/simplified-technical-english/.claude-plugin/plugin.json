@@ -1,0 +1,19 @@
+{
+  "name": "simplified-technical-english",
+  "displayName": "Simplified Technical English (ASD-STE100)",
+  "version": "0.1.0",
+  "description": "Rewrites, writes and audits English technical documentation with Simplified Technical English (ASD-STE100) rules and a deterministic Python checker.",
+  "author": {
+    "name": "mstfcck"
+  },
+  "homepage": "https://github.com/mstfcck/claude-plugins/tree/main/plugins/simplified-technical-english",
+  "repository": "https://github.com/mstfcck/claude-plugins",
+  "license": "MIT",
+  "keywords": [
+    "technical-writing",
+    "documentation",
+    "asd-ste100",
+    "sop",
+    "writing"
+  ]
+}

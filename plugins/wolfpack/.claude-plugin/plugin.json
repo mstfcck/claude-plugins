@@ -1,0 +1,41 @@
+{
+  "name": "wolfpack",
+  "version": "0.1.0",
+  "description": "A product-engineering team: the main thread leads, agents research, challenge, build and verify. Takes an idea or an existing repo to shipped software across product, design, accessibility, security, privacy and more, with evidence for every check.",
+  "author": {
+    "name": "mstfcck"
+  },
+  "homepage": "https://github.com/mstfcck/claude-plugins/tree/main/plugins/wolfpack",
+  "repository": "https://github.com/mstfcck/claude-plugins",
+  "license": "MIT",
+  "keywords": [
+    "product",
+    "engineering",
+    "pair",
+    "security",
+    "accessibility",
+    "privacy"
+  ],
+  "userConfig": {
+    "autonomy": {
+      "type": "string",
+      "title": "Autonomy",
+      "description": "balanced: after a slice, Wolfpack proposes the next backlog item. high: it starts the top P1 item without asking. Foundational decisions always ask.",
+      "options": [
+        "balanced",
+        "high"
+      ],
+      "default": "balanced"
+    },
+    "merge": {
+      "type": "string",
+      "title": "Who merges",
+      "description": "auto (default): Wolfpack merges when every check is clear and pushes to main without asking (a force-push still asks, and so does anything after reading untrusted content). user: Wolfpack prepares the pull request and you merge, and a push to main asks first.",
+      "options": [
+        "user",
+        "auto"
+      ],
+      "default": "auto"
+    }
+  }
+}

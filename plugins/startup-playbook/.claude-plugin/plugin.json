@@ -1,0 +1,18 @@
+{
+  "name": "startup-playbook",
+  "version": "0.1.0",
+  "description": "Startup advice and product scoping based on ideas from Sam Altman's Startup Playbook: idea and unit-economics checks, MVP cuts, right-sized architecture and a monthly review.",
+  "author": {
+    "name": "mstfcck"
+  },
+  "homepage": "https://github.com/mstfcck/claude-plugins/tree/main/plugins/startup-playbook",
+  "repository": "https://github.com/mstfcck/claude-plugins",
+  "license": "MIT",
+  "keywords": [
+    "startup",
+    "strategy",
+    "mvp",
+    "product",
+    "unit-economics"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "mstfcck",
+  "owner": {
+    "name": "mstfcck"
+  },
+  "metadata": {
+    "description": "Claude Code plugins by mstfcck."
+  },
+  "plugins": [
+    {
+      "name": "wolfpack",
+      "source": "./plugins/wolfpack",
+      "description": "A product-engineering team: the main thread leads, agents research, challenge, build and verify. Takes an idea or an existing repo to shipped software across product, design, accessibility, security, privacy and more, with evidence for every check.",
+      "category": "development"
+    },
+    {
+      "name": "startup-playbook",
+      "source": "./plugins/startup-playbook",
+      "description": "Startup advice and product scoping based on ideas from Sam Altman's Startup Playbook: idea and unit-economics checks, MVP cuts, right-sized architecture and a monthly review.",
+      "category": "productivity"
+    },
+    {
+      "name": "simplified-technical-english",
+      "source": "./plugins/simplified-technical-english",
+      "description": "Rewrites, writes and audits English technical documentation with Simplified Technical English (ASD-STE100) rules and a deterministic Python checker.",
+      "category": "productivity"
+    },
+    {
+      "name": "gemini-use",
+      "source": "./plugins/gemini-use",
+      "description": "Drives Gemini Web (gemini.google.com) and other sites through your own signed-in Chrome: prompts, Deep Research, Canvas, media, notebooks and file uploads. Needs Python 3.11+ and Chrome.",
+      "category": "productivity"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+[project]
+name = "notes-api"
+version = "0.2.0"
+description = "A small notes service: sign up, log in, keep private notes."
+requires-python = ">=3.9"
+dependencies = []

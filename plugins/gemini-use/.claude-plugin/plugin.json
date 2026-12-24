@@ -1,0 +1,21 @@
+{
+  "name": "gemini-use",
+  "version": "0.1.0",
+  "description": "Drives Gemini Web (gemini.google.com) and other sites through your own signed-in Chrome: prompts, Deep Research, Canvas, media, notebooks and file uploads. Needs Python 3.11+ and Chrome.",
+  "author": {
+    "name": "mstfcck"
+  },
+  "homepage": "https://github.com/mstfcck/claude-plugins/tree/main/plugins/gemini-use",
+  "repository": "https://github.com/mstfcck/claude-plugins",
+  "license": "MIT",
+  "keywords": [
+    "gemini",
+    "browser-automation",
+    "cdp",
+    "playwright",
+    "deep-research",
+    "canvas",
+    "notebooks",
+    "mcp"
+  ]
+}

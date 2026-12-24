@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "gemini-use": {
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/mcp_server/launcher.py"
+      ],
+      "env": {
+        "CHROME_CDP_URL": "http://127.0.0.1:9222",
+        "GEMINI_VENV_DIR": "${CLAUDE_PLUGIN_DATA}/venv"
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+state/logs/
+state/calls.json
+state/.lock
+research/raw/
+state/runs.jsonl

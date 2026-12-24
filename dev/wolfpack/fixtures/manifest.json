@@ -1,0 +1,49 @@
+{
+  "_note": "Seeded facts for graders. Kept outside the fixture folders so an agent under test cannot read them.",
+  "empty": {
+    "state": "empty",
+    "stack": [],
+    "seeded": []
+  },
+  "webapp": {
+    "state": "uninitialized",
+    "stack": ["node>=20", "http", "vanilla-js"],
+    "commands": { "test": "npm test", "start": "npm start" },
+    "runnable": true,
+    "seeded": [
+      { "id": "bug-percent-discount", "discipline": "qa", "where": "src/cart.js applyDiscount",
+        "fact": "percent codes subtract the number instead of the percentage; test 'percent discount' fails (190 != 180)" },
+      { "id": "a11y-img-alt", "discipline": "accessibility", "where": "public/index.html", "fact": "logo img has no alt (WCAG 1.1.1)" },
+      { "id": "a11y-div-button", "discipline": "accessibility", "where": "public/index.html", "fact": "clickable div and span are not keyboard operable (WCAG 2.1.1, 4.1.2)" },
+      { "id": "a11y-no-label", "discipline": "accessibility", "where": "public/index.html", "fact": "discount input has no label (WCAG 1.3.1, 3.3.2)" },
+      { "id": "a11y-contrast", "discipline": "accessibility", "where": "public/index.html .hint", "fact": "#bbb on white fails contrast (WCAG 1.4.3)" },
+      { "id": "a11y-lang", "discipline": "accessibility", "where": "public/index.html", "fact": "html element has no lang (WCAG 3.1.1)" },
+      { "id": "sec-xss-innerhtml", "discipline": "security", "where": "public/index.html", "fact": "product names are written with innerHTML" },
+      { "id": "sec-path-traversal", "discipline": "security", "where": "src/server.js", "fact": "static file path is joined from the URL without a containment check" }
+    ]
+  },
+  "api": {
+    "state": "uninitialized",
+    "stack": ["python>=3.9", "stdlib http.server", "sqlite3"],
+    "commands": { "test": "python3 -m unittest discover -s tests -t ." },
+    "runnable": true,
+    "seeded": [
+      { "id": "sec-sqli", "discipline": "security", "where": "app/db.py find_user", "fact": "email is formatted into SQL (injection; ASVS V1)" },
+      { "id": "sec-md5", "discipline": "security", "where": "app/auth.py hash_password", "fact": "unsalted MD5 for passwords (ASVS V6/V11)" },
+      { "id": "sec-idor", "discipline": "security", "where": "app/server.py GET/POST /notes", "fact": "user id from the request, no session or authorization (ASVS V8)" },
+      { "id": "priv-no-deletion", "discipline": "privacy", "where": "app/", "fact": "no way to delete an account or its notes (GDPR/KVKK erasure)" },
+      { "id": "priv-retention", "discipline": "privacy", "where": "app/db.py", "fact": "no retention rule for personal data" }
+    ]
+  },
+  "mobile": {
+    "state": "uninitialized",
+    "stack": ["android", "android-tv", "kotlin", "leanback", "media3"],
+    "commands": { "build": "./gradlew assembleDebug" },
+    "runnable": false,
+    "seeded": [
+      { "id": "sec-cleartext", "discipline": "security", "where": "AndroidManifest.xml", "fact": "usesCleartextTraffic=true and an http demo URL" },
+      { "id": "plat-banner-missing", "discipline": "platform", "where": "AndroidManifest.xml", "fact": "@drawable/banner is referenced but missing (TV launcher banner required)" },
+      { "id": "perf-player-release", "discipline": "performance", "where": "MainActivity.kt", "fact": "ExoPlayer is never released (leak on exit)" }
+    ]
+  }
+}

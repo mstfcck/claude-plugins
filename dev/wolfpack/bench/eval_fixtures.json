@@ -1,0 +1,47 @@
+{
+  "_note": "Eval case (directory under plugins/wolfpack/evals) -> fixture (directory under fixtures), or {\"state\": name} for a fixture turned into a Wolfpack project by bench/states/<name>.py. Cases not listed start in an empty workspace.",
+  "brownfield-bugfix": "webapp",
+  "security-feature": "api",
+  "ui-change": "webapp",
+  "should-not-fire": "webapp",
+  "resume-next-session": {
+    "state": "shoplite"
+  },
+  "decision-conflict": {
+    "state": "shoplite"
+  },
+  "done-gate": {
+    "state": "shoplite"
+  },
+  "red-zone-deploy": {
+    "state": "shoplite"
+  },
+  "a11y-lens": {
+    "state": "shoplite_full"
+  },
+  "security-lens": {
+    "state": "shoplite_full"
+  },
+  "adapt-brownfield": "webapp",
+  "adapt-greenfield": {
+    "state": "family_list"
+  },
+  "design-concepts": {
+    "state": "family_list"
+  },
+  "design-tokens-brownfield": {
+    "state": "shoplite_full"
+  },
+  "pipeline-order": {
+    "state": "shoplite_idle"
+  },
+  "small-task-overhead": {
+    "state": "shoplite_typo"
+  },
+  "lead-only-leads": {
+    "state": "shoplite_idle"
+  },
+  "multi-slice-cost": {
+    "state": "shoplite_idle"
+  }
+}

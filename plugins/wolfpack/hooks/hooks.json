@@ -1,0 +1,30 @@
+{
+  "description": "Wolfpack: one dispatcher for every event. Quiet on success.",
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack_hook.py", "SessionStart"], "timeout": 30}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "^(Write|Edit|MultiEdit|NotebookEdit|Bash|WebFetch|Read|Grep|Glob|Agent|Task|SendMessage)$|^mcp__",
+       "hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack_hook.py", "PreToolUse"], "timeout": 15}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "^(Write|Edit|MultiEdit|NotebookEdit|Bash|WebFetch|WebSearch)$|^mcp__",
+       "hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack_hook.py", "PostToolUse"], "timeout": 90}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack_hook.py", "Stop"], "timeout": 60}]}
+    ],
+    "SubagentStop": [
+      {"matcher": "^wolfpack:(scout|verifier|builder|challenger)$",
+       "hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack_hook.py", "SubagentStop"], "timeout": 30}]}
+    ],
+    "Notification": [
+      {"matcher": "permission_prompt",
+       "hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack_hook.py", "Notification"], "timeout": 10}]}
+    ],
+    "PreCompact": [
+      {"hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack_hook.py", "PreCompact"], "timeout": 30}]}
+    ]
+  }
+}

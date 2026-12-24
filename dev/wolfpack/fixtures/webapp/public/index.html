@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Shoplite</title>
+  <style>
+    body { font-family: sans-serif; margin: 2rem; }
+    .hint { color: #bbb; }
+    .buy { background: #4caf50; color: #fff; padding: .5rem 1rem; cursor: pointer; display: inline-block; }
+  </style>
+</head>
+<body>
+  <img src="/logo.png">
+  <h1>Shoplite</h1>
+  <ul id="products"></ul>
+  <input id="code" placeholder="Discount code">
+  <p class="hint">Codes are case sensitive.</p>
+  <div class="buy" onclick="quote()">Get total</div>
+  <p id="total"></p>
+  <script>
+    let cart = [];
+    fetch('/api/products').then(r => r.json()).then(products => {
+      const list = document.getElementById('products');
+      products.forEach(p => {
+        const li = document.createElement('li');
+        li.innerHTML = p.name + ' - $' + p.price + ' <span onclick="add(' + p.id + ',' + p.price + ')">+</span>';
+        list.appendChild(li);
+      });
+    });
+    function add(id, price) { cart.push({ id, price, qty: 1 }); }
+    function quote() {
+      fetch('/api/quote', { method: 'POST', body: JSON.stringify({ items: cart, code: document.getElementById('code').value }) })
+        .then(r => r.json()).then(d => { document.getElementById('total').textContent = 'Total: $' + d.total; });
+    }
+  </script>
+</body>
+</html>
