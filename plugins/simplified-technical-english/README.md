@@ -1,5 +1,7 @@
 # Simplified Technical English
 
+<img src="logo.png" width="96" alt="">
+
 Rewrites, writes and audits English technical documentation (procedures, manuals, SOPs) with the rules of Simplified Technical English (ASD-STE100).
 
 ## Install

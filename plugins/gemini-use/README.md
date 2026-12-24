@@ -1,5 +1,7 @@
 # Gemini Use
 
+<img src="logo.png" width="96" alt="">
+
 Lets Claude Code use Gemini Web (`gemini.google.com/app`) and other sites through a Chrome window you signed in to.
 
 ## Before you install

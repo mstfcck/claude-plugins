@@ -26,9 +26,9 @@ A change in behavior needs a test.
 
 ## A new plugin
 
-1. Make `plugins/<plugin>/.claude-plugin/plugin.json` with `name`, `version` (`0.1.0`), `description`, `author`, `homepage`, `repository` and `license`. The easiest way is to copy the one of `startup-playbook`.
+1. Make `plugins/<plugin>/.claude-plugin/plugin.json` with `name`, `version` (`0.1.0`), `description`, `author`, `homepage`, `repository`, `license` and `icon`. The easiest way is to copy the one of `startup-playbook`.
 2. Add the skills, commands, agents or hooks next to `.claude-plugin/`, not in it. Refer to files of the plugin with `${CLAUDE_PLUGIN_ROOT}`, never with a path on your computer.
-3. Add `README.md`, `CHANGELOG.md` and `LICENSE`, as described in "File format".
+3. Add `README.md`, `CHANGELOG.md` and `LICENSE`, as described in "File format", and a 512 by 512 pixel `logo.png`. Keep its source in `dev/<plugin>/logo.svg`.
 4. Add the plugin to `.claude-plugin/marketplace.json`, with the same description as in `plugin.json`, and to the table in the root `README.md`.
 5. If it has code, put tests in `dev/<plugin>/tests/`.
 6. Run `make format` and `make check`.
@@ -74,6 +74,6 @@ Everything is in English. The exceptions are data: the labels that Gemini shows 
 
 Files that people read have a fixed structure:
 
-- `README.md` of a plugin: the name, what it does, `Install`, `Updates` with a link to the changelog, the plugin's own sections, `Develop`, `License`.
+- `README.md` of a plugin: the name, the logo, what it does, `Install`, `Updates` with a link to the changelog, the plugin's own sections, `Develop`, `License`.
 - `CHANGELOG.md`: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security`.
 - `LICENSE` of a plugin: the text of the root `LICENSE`, then the plugin's third-party content, if any.

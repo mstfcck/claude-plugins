@@ -2,12 +2,12 @@
 
 A personal marketplace of plugins for [Claude Code](https://claude.com/claude-code).
 
-| Plugin | What it does | Needs |
-|---|---|---|
-| [wolfpack](plugins/wolfpack) | A product-engineering team that takes an idea or an existing repository to shipped software, with evidence for every check | Python 3.11+, git |
-| [startup-playbook](plugins/startup-playbook) | Startup advice, MVP scoping and a monthly review | Nothing |
-| [simplified-technical-english](plugins/simplified-technical-english) | Rewrites and audits technical documentation with ASD-STE100 rules | Python 3.11+ |
-| [gemini-use](plugins/gemini-use) | Uses Gemini Web through your own signed-in Chrome. Read its [warnings](plugins/gemini-use#before-you-install) first | Python 3.11+, Chrome |
+| | Plugin | What it does | Needs |
+|---|---|---|---|
+| <img src="plugins/wolfpack/logo.png" width="48" alt=""> | [wolfpack](plugins/wolfpack) | A product-engineering team that takes an idea or an existing repository to shipped software, with evidence for every check | Python 3.11+, git |
+| <img src="plugins/startup-playbook/logo.png" width="48" alt=""> | [startup-playbook](plugins/startup-playbook) | Startup advice, MVP scoping and a monthly review | Nothing |
+| <img src="plugins/simplified-technical-english/logo.png" width="48" alt=""> | [simplified-technical-english](plugins/simplified-technical-english) | Rewrites and audits technical documentation with ASD-STE100 rules | Python 3.11+ |
+| <img src="plugins/gemini-use/logo.png" width="48" alt=""> | [gemini-use](plugins/gemini-use) | Uses Gemini Web through your own signed-in Chrome. Read its [warnings](plugins/gemini-use#before-you-install) first | Python 3.11+, Chrome |
 
 ## Install
 

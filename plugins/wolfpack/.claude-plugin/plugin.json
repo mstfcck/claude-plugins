@@ -1,6 +1,6 @@
 {
   "name": "wolfpack",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A product-engineering team: the main thread leads, agents research, challenge, build and verify. Takes an idea or an existing repo to shipped software across product, design, accessibility, security, privacy and more, with evidence for every check.",
   "author": {
     "name": "mstfcck"
@@ -8,6 +8,7 @@
   "homepage": "https://github.com/mstfcck/claude-plugins/tree/main/plugins/wolfpack",
   "repository": "https://github.com/mstfcck/claude-plugins",
   "license": "MIT",
+  "icon": "./logo.png",
   "keywords": [
     "product",
     "engineering",

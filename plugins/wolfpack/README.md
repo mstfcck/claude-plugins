@@ -1,5 +1,7 @@
 # Wolfpack
 
+<img src="logo.png" width="96" alt="">
+
 A product-engineering team for Claude Code. Wolfpack takes an idea or an existing repository to shipped software. The main thread leads: it talks with you, plans, orders the work and records decisions. Four agents do the rest: `scout` researches, `challenger` judges the idea before work starts, `builder` designs, plans and writes the code, and `verifier` checks it through one discipline at a time (security, privacy, accessibility, and more). Work is done when receipts prove it, and tokens go only to the disciplines a piece of work touches.
 
 ## Install

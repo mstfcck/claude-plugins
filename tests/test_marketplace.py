@@ -41,6 +41,10 @@ class MarketplaceTest(unittest.TestCase):
     def test_each_plugin_has_the_common_files_and_fields(self):
         for plugin in PLUGINS:
             with self.subTest(plugin=plugin.name):
+                self.assertEqual(manifest(plugin).get("icon"), "./logo.png")
+                logo = (plugin / "logo.png").read_bytes()
+                self.assertEqual(logo[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual((int.from_bytes(logo[16:20]), int.from_bytes(logo[20:24])), (512, 512))
                 for name in ("README.md", "LICENSE", "CHANGELOG.md"):
                     self.assertTrue((plugin / name).is_file(), name)
                 for field in ("version", "description", "author", "repository", "license"):
@@ -93,7 +97,8 @@ class LanguageTest(unittest.TestCase):
                                 capture_output=True, text=True, check=True).stdout.split("\0")
         for rel in listed:
             path = REPO / rel
-            if not path.is_file() or rel in self.MAY_HAVE_OTHER_LETTERS:
+            # A PNG holds pixels, not words.
+            if not path.is_file() or path.suffix == ".png" or rel in self.MAY_HAVE_OTHER_LETTERS:
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
             other = {c for c in text if ord(c) > 127 and c != "\u0394" and unicodedata.category(c)[0] == "L"}

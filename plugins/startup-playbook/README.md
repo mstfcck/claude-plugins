@@ -1,5 +1,7 @@
 # Startup Playbook
 
+<img src="logo.png" width="96" alt="">
+
 Startup advice and product scoping for founders, based on ideas from Sam Altman's *Startup Playbook*.
 
 ## Install
