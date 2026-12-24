@@ -14,18 +14,33 @@ This repository is the `mstfcck` marketplace: each folder in `plugins/` is one p
 | `tests/` | Checks that apply to every plugin |
 | `.claude-plugin/marketplace.json` | The list of plugins, with the same descriptions as in each `plugin.json` |
 
-## Before you say a change is done
+## When the user asks for a change
 
-1. Run `make format`, then `make check`. Report a failure with its output; never skip, weaken or delete a check to get past it.
-2. A change in behavior has a test in `dev/<plugin>/tests/` and a line under `## [Unreleased]` in the plugin's `CHANGELOG.md`.
-3. A plugin's `README.md` still says what the plugin does.
+The user may not know the commands or the rules here, and does not need to. They say what they want; you do every step below yourself, in this order:
+
+1. **Understand.** Read the plugin's `README.md` and its tests. Ask only when a different answer gives a different result, and ask in plain words.
+2. **Branch.** Start one, unless the user wants to work on `main`.
+3. **Change** the plugin, and add or change a test in `dev/<plugin>/tests/` for new behavior. Keep the plugin's `README.md` true.
+4. **Describe it** in the plugin's `CHANGELOG.md`, under `## [Unreleased]`, in words that a user of the plugin understands. This text becomes the release notes.
+5. **Bump the version** if a file in `plugins/<plugin>/` changed. Choose `patch` or `minor` yourself with the table in CONTRIBUTING.md, and tell the user which and why in one sentence. Before a `major` step, ask. If `make versions` says that the current version is not released, do not bump again: add your line to that version's entry.
+6. **Check.** Run `make format`, then `make check`. Fix what fails and run it again. Never skip, weaken or delete a check to get past it, and never call a change done while a check fails.
+7. **Report** in the user's language, without jargon: what is different now, what you could not check, and what they must decide. Then ask whether to commit, and before a push to `main` say that it publishes the new version.
+
+Changes outside `plugins/` need no version. For a new plugin, follow "A new plugin" in CONTRIBUTING.md.
+
+To try a change before it is published, run `claude --plugin-dir plugins/<plugin>` in a terminal: it loads the plugin from this folder for one session.
 
 ## Ask the user first
 
 - `make eval-*`, `make ablation-wolfpack` and `make compare-wolfpack` call Claude and cost money.
 - `make release` and a push to `main` publish.
 - `make install`, `make update` and `make uninstall` change the user's own Claude Code.
+- Any commit, unless they already asked for it.
 - `make clean` also deletes local eval results.
+
+## If a command is blocked
+
+Claude Code's sandbox can stop writes to `plugins/` (when a plugin is installed from this folder) and the Gemini Use tests, which open a local port. "Operation not permitted" then comes from the sandbox, not from the code: ask to run that command outside it, and do not change the code or the test for it.
 
 ## Rules of one plugin
 

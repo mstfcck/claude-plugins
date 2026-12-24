@@ -10,6 +10,17 @@ claude plugin install simplified-technical-english --marketplace mstfcck/claude-
 
 The checker needs Python 3.11 or newer, and no other packages.
 
+## Updates
+
+```bash
+claude plugin marketplace update mstfcck
+claude plugin update simplified-technical-english@mstfcck
+```
+
+Then restart Claude Code. To get updates without these commands, run `/plugin`, open Marketplaces, choose `mstfcck` and turn on auto-update.
+
+Claude Code does not show what changed. Read it in the [changelog](CHANGELOG.md) or in the [releases](https://github.com/mstfcck/claude-plugins/releases).
+
 ## Use
 
 Ask in your own words, for example "rewrite this SOP in Simplified Technical English", or start the skill directly:

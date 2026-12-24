@@ -4,7 +4,7 @@ description: Rewrite, author, and audit English technical procedures, maintenanc
 license: MIT
 compatibility: Python 3.11+ (standard library only) for deterministic verification via scripts/ste_verifier.py
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   specification: "ASD-STE100 (Aligned)"
 ---
 

@@ -20,13 +20,22 @@ A new folder in `plugins/` gets every command without a change to the `Makefile`
 2. Run `make format` and `make check`. CI runs the same checks on the oldest and the newest Python that we support, and a pull request is merged only when they pass.
 3. Start the commit title with its kind: `feat:`, `fix:`, `refactor:`, `docs:`, `test:` or `chore:`.
 
-A change in behavior needs a test. A new plugin also needs an entry in `.claude-plugin/marketplace.json`, with the same description as its `plugin.json`, and a `README.md`, `CHANGELOG.md` and `LICENSE`.
+A change in behavior needs a test.
 
 [CLAUDE.md](CLAUDE.md) gives the same rules to Claude Code, which reads it by itself in this folder.
 
+## A new plugin
+
+1. Make `plugins/<plugin>/.claude-plugin/plugin.json` with `name`, `version` (`0.1.0`), `description`, `author`, `homepage`, `repository` and `license`. The easiest way is to copy the one of `startup-playbook`.
+2. Add the skills, commands, agents or hooks next to `.claude-plugin/`, not in it. Refer to files of the plugin with `${CLAUDE_PLUGIN_ROOT}`, never with a path on your computer.
+3. Add `README.md`, `CHANGELOG.md` and `LICENSE`, as described in "File format".
+4. Add the plugin to `.claude-plugin/marketplace.json`, with the same description as in `plugin.json`, and to the table in the root `README.md`.
+5. If it has code, put tests in `dev/<plugin>/tests/`.
+6. Run `make format` and `make check`.
+
 ## Versions
 
-The version in `plugin.json` decides whether users get an update: Claude Code keeps its copy until that string changes. So every change to a plugin that reaches `main` needs a new version, and `make check` fails without one. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
+The version in `plugin.json` decides whether users get an update: Claude Code keeps its copy until that string changes. So every change in `plugins/<plugin>/` that reaches `main` needs a new version of that plugin, and `make check` fails without one. Nothing else has a version: a change to the rest of the repository needs none, unless `make format` or `make scaffolds-wolfpack` then changes files of a plugin. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 
 | Step | When | Before 1.0.0 |
 |---|---|---|
@@ -49,6 +58,8 @@ What users rely on: the names of commands, skills, agents and MCP tools, their a
 
 A push to `main` runs the checks. When they pass, CI makes a GitHub release for each version that has none, with the tag `<plugin>--v<version>`, the changelog entry and the zip file. `make versions` shows what is not released yet. `make release` does the same from your computer.
 
+Claude Code does not show users what changed in an update, so the changelog is the only place that tells them: write it for them. Each plugin's `README.md` links to it.
+
 Users of the marketplace do not need the releases; they get the files on `main`. A release adds a zip for people without the marketplace, a fixed point to go back to, and the tag that Claude Code needs when another plugin depends on a range of versions.
 
 ## File format
@@ -63,6 +74,6 @@ Everything is in English. The exceptions are data: the labels that Gemini shows 
 
 Files that people read have a fixed structure:
 
-- `README.md` of a plugin: the name, what it does, `Install`, the plugin's own sections, `Develop`, `License`.
+- `README.md` of a plugin: the name, what it does, `Install`, `Updates` with a link to the changelog, the plugin's own sections, `Develop`, `License`.
 - `CHANGELOG.md`: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security`.
 - `LICENSE` of a plugin: the text of the root `LICENSE`, then the plugin's third-party content, if any.

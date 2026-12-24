@@ -27,7 +27,18 @@ Then, in Claude Code:
 2. Sign in to Gemini in that window. The sign-in is kept for next time. Without it, only plain prompts with the default model work.
 3. Restart Claude Code.
 
-On Windows, the setup writes the Python path into the plugin's `.mcp.json`, so run it again after each plugin update.
+On Windows, the setup writes the Python path into the plugin's `.mcp.json`, which an update replaces.
+
+## Updates
+
+```bash
+claude plugin marketplace update mstfcck
+claude plugin update gemini-use@mstfcck
+```
+
+Then restart Claude Code. On Windows, run `/gemini-use:setup` again after it. To get updates without these commands, run `/plugin`, open Marketplaces, choose `mstfcck` and turn on auto-update.
+
+Claude Code does not show what changed. Read it in the [changelog](CHANGELOG.md) or in the [releases](https://github.com/mstfcck/claude-plugins/releases).
 
 ## Commands
 

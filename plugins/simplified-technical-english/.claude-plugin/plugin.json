@@ -1,7 +1,7 @@
 {
   "name": "simplified-technical-english",
   "displayName": "Simplified Technical English (ASD-STE100)",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Rewrites, writes and audits English technical documentation with Simplified Technical English (ASD-STE100) rules and a deterministic Python checker.",
   "author": {
     "name": "mstfcck"

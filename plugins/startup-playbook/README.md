@@ -8,6 +8,17 @@ Startup advice and product scoping for founders, based on ideas from Sam Altman'
 claude plugin install startup-playbook --marketplace mstfcck/claude-plugins
 ```
 
+## Updates
+
+```bash
+claude plugin marketplace update mstfcck
+claude plugin update startup-playbook@mstfcck
+```
+
+Then restart Claude Code. To get updates without these commands, run `/plugin`, open Marketplaces, choose `mstfcck` and turn on auto-update.
+
+Claude Code does not show what changed. Read it in the [changelog](CHANGELOG.md) or in the [releases](https://github.com/mstfcck/claude-plugins/releases).
+
 ## Skills
 
 | Skill | When it runs | What it does |

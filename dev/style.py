@@ -105,8 +105,8 @@ def faults(rel, text):
             yield f"{rel}: start with one level 1 heading, and use no other"
     if re.fullmatch(r"plugins/[^/]+/README\.md", rel):
         titles = [title for level, title in headings(text) if level == 2]
-        if "Install" not in titles or titles[-2:] != README_END:
-            yield f"{rel}: needs the sections Install, then the plugin's own, then {' and '.join(README_END)} at the end"
+        if not {"Install", "Updates"} <= set(titles) or "](CHANGELOG.md)" not in text or titles[-2:] != README_END:
+            yield f"{rel}: needs the sections Install, Updates with a link to CHANGELOG.md, then the plugin's own, then {' and '.join(README_END)} at the end"
 
 
 def license_text(rel, text):

@@ -20,7 +20,7 @@ from pathlib import Path
 if sys.version_info < (3, 11):
     sys.exit(f"ste_verifier.py needs Python 3.11 or newer, but this is {sys.version_info[0]}.{sys.version_info[1]}.")
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 UNAPPROVED_PATTERNS: list[tuple[str, str]] = [
     (r"\butiliz(?:e|es|ed|ing)\b", "use"),

@@ -25,11 +25,13 @@ claude plugin install wolfpack@mstfcck
 
 Or run `/plugin` in Claude Code to browse them. To get new versions, run `claude plugin marketplace update mstfcck`, then `claude plugin update wolfpack@mstfcck`.
 
+Claude Code does not show what changed in a new version. Read it in the [releases](https://github.com/mstfcck/claude-plugins/releases) or in the plugin's `CHANGELOG.md`.
+
 ### From a zip file
 
 The marketplace is the normal way, because only it brings updates. A zip is for a computer without access to GitHub, or to try one version. Get it from the [releases](https://github.com/mstfcck/claude-plugins/releases), or build it with `make package`. Then do one of these:
 
-- For one session: `claude --plugin-dir wolfpack-0.1.0.zip`
+- For one session: `claude --plugin-dir wolfpack-<version>.zip`
 - For every session: unzip it into `~/.claude/skills/wolfpack/`
 - For your claude.ai account and its cloud sessions: upload it at [claude.ai/customize/plugins](https://claude.ai/customize/plugins)
 
@@ -51,7 +53,7 @@ make check
 
 This runs what CI runs, and is free. `make` lists the other commands. Each one works on every plugin (`make test`) or on one (`make test-wolfpack`).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for pull requests, versions, releases and the file format. Claude Code reads the same rules from [CLAUDE.md](CLAUDE.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for pull requests, new plugins, versions, releases and the file format. Claude Code reads the same rules from [CLAUDE.md](CLAUDE.md).
 
 ## License
 

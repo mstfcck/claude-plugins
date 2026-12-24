@@ -12,6 +12,17 @@ claude plugin install wolfpack --marketplace mstfcck/claude-plugins
 
 Then, in a project: describe an idea in an empty folder, or ask Wolfpack to set itself up in a repository. `/wolfpack:idea`, `/wolfpack:next`, `/wolfpack:status` and `/wolfpack:learn` are shortcuts. `/wolfpack:feedback` shows where Wolfpack itself got stuck in your project and proposes changes to Wolfpack, from recorded counts (see `wolfpack.py feedback`).
 
+## Updates
+
+```bash
+claude plugin marketplace update mstfcck
+claude plugin update wolfpack@mstfcck
+```
+
+Then restart Claude Code. To get updates without these commands, run `/plugin`, open Marketplaces, choose `mstfcck` and turn on auto-update.
+
+Claude Code does not show what changed. Read it in the [changelog](CHANGELOG.md) or in the [releases](https://github.com/mstfcck/claude-plugins/releases).
+
 ## How it works
 
 1. **Discovery.** The lead fills `.wolfpack/brief.md` with you. Before the brief is sealed, `challenger` judges the idea (feasibility, law, platform rules, cost, competitors) with sources: GO, GO-WITH-CHANGES, NEEDS-RESEARCH or NO-GO. `wolfpack.py seal` refuses without that verdict.
