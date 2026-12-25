@@ -16,11 +16,15 @@ A new folder in `plugins/` gets every command without a change to the `Makefile`
 
 ## Pull requests
 
-1. Work on a branch, and keep one subject in one pull request.
+Every change to `main` goes through a pull request. A rule on GitHub refuses a direct push, for the owner too.
+
+1. Work on a branch, or in a fork if you cannot push to this repository, and keep one subject in one pull request.
 2. Run `make format` and `make check`. CI runs the same checks on the oldest and the newest Python that we support, and a pull request is merged only when they pass.
 3. Start the commit title with its kind: `feat:`, `fix:`, `refactor:`, `docs:`, `test:` or `chore:`.
 
 A change in behavior needs a test.
+
+The rule on `main` names the two CI checks, for example `checks (3.11)`. When you change the Python versions in `.github/workflows/ci.yml`, the owner must change the names in the rule too (Settings → Rules). Otherwise each pull request waits for a check that never runs.
 
 [CLAUDE.md](CLAUDE.md) gives the same rules to Claude Code, which reads it by itself in this folder.
 
@@ -56,7 +60,7 @@ What users rely on: the names of commands, skills, agents and MCP tools, their a
 
 ## Releases
 
-A push to `main` runs the checks. When they pass, CI makes a GitHub release for each version that has none, with the tag `<plugin>--v<version>`, the changelog entry and the zip file. `make versions` shows what is not released yet. `make release` does the same from your computer.
+The merge of a pull request into `main` runs the checks again. When they pass, CI makes a GitHub release for each version that has none, with the tag `<plugin>--v<version>`, the changelog entry and the zip file. `make versions` shows what is not released yet. `make release` does the same from your computer.
 
 Claude Code does not show users what changed in an update, so the changelog is the only place that tells them: write it for them. Each plugin's `README.md` links to it.
 
