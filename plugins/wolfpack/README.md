@@ -12,7 +12,7 @@ Needs Python 3.11 or newer as `python3`, and git. On an older Python, Wolfpack's
 claude plugin install wolfpack --marketplace mstfcck/claude-plugins
 ```
 
-Then, in a project: describe an idea in an empty folder, or ask Wolfpack to set itself up in a repository. `/wolfpack:idea`, `/wolfpack:next`, `/wolfpack:status` and `/wolfpack:learn` are shortcuts. `/wolfpack:feedback` shows where Wolfpack itself got stuck in your project and proposes changes to Wolfpack, from recorded counts (see `wolfpack.py feedback`).
+Then, in a project, run `/wolfpack:setup`. In an empty folder it starts with your idea; in an existing repository it reads the code and proposes how deep each discipline goes. It writes only to `.wolfpack/`; your own files and structure stay as they are. `/wolfpack:idea`, `/wolfpack:next`, `/wolfpack:status` and `/wolfpack:learn` are shortcuts. `/wolfpack:feedback` shows where Wolfpack itself got stuck in your project and proposes changes to Wolfpack, from recorded counts (see `wolfpack.py feedback`).
 
 ## Updates
 
@@ -22,6 +22,8 @@ claude plugin update wolfpack@mstfcck
 ```
 
 Then restart Claude Code. To get updates without these commands, run `/plugin`, open Marketplaces, choose `mstfcck` and turn on auto-update.
+
+After an update, Wolfpack says at the start of a session whether a project needs `/wolfpack:setup`. It adds what the new version expects to `.wolfpack/`, keeps your content, and asks you about the rest.
 
 Claude Code does not show what changed. Read it in the [changelog](CHANGELOG.md) or in the [releases](https://github.com/mstfcck/claude-plugins/releases).
 

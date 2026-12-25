@@ -137,11 +137,12 @@ def _from(source, text):
     return f"<!-- from: {source} -->\n{text.strip()}"
 
 
-def light_disciplines(project, disciplines):
-    """Touched disciplines the profile has at `light` (all of them without a profile row)."""
+def checklist_disciplines(project, disciplines):
+    """Touched disciplines whose light checklist the builder gets: all but those the profile has at `none`.
+    One at `full` is included: its review costs less when the builder already checked the basics."""
     prof = profile.read(project)
     rows = (prof or {}).get("rows", {})
-    return [d for d in disciplines if not rows.get(d) or rows[d]["depth"] == "light"]
+    return [d for d in disciplines if not rows.get(d) or rows[d]["depth"] != "none"]
 
 
 # --- writing a task ---------------------------------------------------------------------
@@ -208,7 +209,7 @@ def slice_task(project, sid, step, steps, snap, extra=None):
     how, done_when, write = [], [], []
     if role == "builder":
         how.append(_from(f"playbooks/{PLAYBOOKS[mode]}", _playbook(mode)))
-        light = light_disciplines(project, disciplines)
+        light = checklist_disciplines(project, disciplines)
         if mode == "design":
             light = [d for d in light if d in ("design", "accessibility")]
         for d in light:

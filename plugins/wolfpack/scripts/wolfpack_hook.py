@@ -34,7 +34,7 @@ if sys.version_info < (3, 11):  # before the wplib imports; keep this file reada
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wplib import fm, forms, gitfp, memory, paths, policy, profile, receipts, runs, store  # noqa: E402
+from wplib import fm, forms, gitfp, memory, paths, policy, profile, receipts, runs, store, upgrade  # noqa: E402
 
 DIGEST_CHARS = 1200
 # Spec §8: the rules the lead needs even when the router skill is not loaded. Mechanical: every session has them.
@@ -121,7 +121,23 @@ def next_step(project, ledger, status):
     return "take the top backlog item with the user, or ask what to build next"
 
 
-def digest(project, source):
+def update_note(project, before):
+    """One line when the plugin changed since the project was last set up. Without anything to add or judge the
+    project counts as set up, so the line comes once; otherwise it comes back until `/wolfpack:setup` ran."""
+    if upgrade.newer_state(project):
+        return upgrade.newer_note(project) + ". Tell the user; do not work on .wolfpack/ until then."
+    mine = paths.plugin_version()
+    if not before or paths.version_key(before) >= paths.version_key(mine):
+        return None
+    _, added, left = upgrade.plan(project)
+    with store.ledger_tx(project) as ledger:
+        ledger["setup_version"] = before if added or left else mine
+    return (f"Wolfpack was updated here, {before} -> {mine}. Tell the user: "
+            + ("this project needs `/wolfpack:setup`, which adds what the new version expects." if added or left
+               else "nothing to do in this project; `CHANGELOG.md` of the plugin says what changed."))
+
+
+def digest(project, source, update=None):
     c = cli()
     ledger = store.load_ledger(project)
     st = c.build_status(project)
@@ -129,6 +145,8 @@ def digest(project, source):
     lines = [f"Wolfpack project · {st['mode']} mode · brief {'sealed' if st['brief_sealed'] else 'not sealed'}",
              f'State CLI: python3 "{root}/scripts/wolfpack.py" <next|status|slice|decide|backlog|research|waive|memory|concept>'
              f' (user memory: --data-dir "{paths.data_dir()}")']
+    if update:
+        lines.insert(1, update)
     if st.get("active_slice"):
         left = st.get("outstanding") or []
         lines.append(f"Active slice {st['active_slice']} \"{clip(st.get('active_title') or '', 60)}\" "
@@ -174,6 +192,7 @@ def on_session_start(inp):
             return ("Wolfpack is installed. This folder is empty: if the user wants to build something new "
                     "here, the wolfpack skill starts product discovery.")
         return None
+    before = upgrade.last_setup(store.load_ledger(project))  # migrate records the version that runs now
     fixed = cli().migrate(project)
     for f in fixed:
         store.issue(project, "SessionStart", f"repaired: {f}")
@@ -194,7 +213,7 @@ def on_session_start(inp):
     if inp.get("source") in ("startup", "clear") and store.load_ledger(project).get("tainted"):
         with store.ledger_tx(project) as ledger:
             ledger["tainted"] = False
-    return digest(project, inp.get("source"))
+    return digest(project, inp.get("source"), update_note(project, before))
 
 
 # --- PreToolUse --------------------------------------------------------------------------

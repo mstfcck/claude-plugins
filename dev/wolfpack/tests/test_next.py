@@ -158,7 +158,8 @@ class NextTest(NextBase):
         self.assertIn("prototypes/S-001/spec.md: the design to build", code_task)
         self.assertIn(".wolfpack/reports/S-001-1.md: its `## For the next step`", code_task)
         self.assertIn("<!-- from: packs/design/INDEX.md (light) -->", code_task)
-        self.assertNotIn("packs/accessibility/INDEX.md (light)", code_task)  # full: a review, not a checklist
+        self.assertIn("packs/accessibility/INDEX.md (light)", code_task)  # full: the checklist and a review
+        self.assertNotIn("packs/security/INDEX.md (light)", code_task)  # not touched
         self.assertEqual(self.ledger()["builder_task"], {"task": "S-001-2", "write": ["app.py", ".wolfpack/reports/S-001-2.md"]})
         # code done but the check fails: a fix task with the log
         (self.root / "app.py").write_text("bad\n")

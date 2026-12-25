@@ -6,6 +6,7 @@ Only CLEAR and WAIVED satisfy a check. Missing evidence never passes.
 """
 import hashlib
 import os
+import re
 import uuid
 
 from . import store
@@ -14,6 +15,13 @@ SATISFIED = {"CLEAR", "WAIVED"}
 # A CLEAR lens review stays valid across later edits this small that touch none of the
 # discipline's path triggers: a fix for another lens should not buy every review again.
 CARRY_LINES = 40
+# These lenses judge what the product does, so later edits to tests and project docs do not count for them.
+# A document that is itself a promise to users (a privacy notice, terms) always counts.
+PRODUCT_LENSES = {"security", "privacy", "accessibility", "performance"}
+TEST_FILE = re.compile(r"(^|/)(tests?|__tests__|__snapshots__)/|(^|/)test_[^/]*\.py$|_test\.(py|go)$"
+                       r"|\.(test|spec)\.[cm]?[jt]sx?$")
+DOC_FILE = re.compile(r"^(docs/.+|[^/]+)\.(md|rst|adoc)$")
+PROMISE = re.compile(r"privacy|terms|legal|licen[cs]e|security|cookie|consent|gdpr|kvkk", re.I)
 VERDICTS = {"CLEAR", "BLOCK", "INCONCLUSIVE", "WAIVED"}
 
 
@@ -75,8 +83,15 @@ def latest(project, slice_id, fingerprint):
     return found
 
 
+def _counts(lens, path):
+    """Whether a changed file counts toward CARRY_LINES for a lens."""
+    if lens not in PRODUCT_LENSES:
+        return True
+    return not (TEST_FILE.search(path) or (DOC_FILE.search(path) and not PROMISE.search(path)))
+
+
 def carried(project, slice_id, checks, fingerprint):
-    """Lens checks whose last receipt is a CLEAR review of slightly older code: {check: lines changed}."""
+    """Lens checks whose last receipt is a CLEAR review of slightly older code: {check: lines that count}."""
     from . import gitfp, profile
     have = latest(project, slice_id, fingerprint)
     last = {}
@@ -90,13 +105,17 @@ def carried(project, slice_id, checks, fingerprint):
         if not lens or check["name"] in have or not record or record.get("verdict") != "CLEAR" \
                 or not record.get("tree"):
             continue
-        change = gitfp.changed_lines(project.root, record["tree"])
-        if change is None or change[0] > CARRY_LINES:
+        change = gitfp.changed_files(project.root, record["tree"])
+        if change is None:
+            continue
+        lines = sum(n for n, paths in change if any(_counts(lens, p) for p in paths))
+        if lines > CARRY_LINES:
             continue
         prof = prof if prof is not None else (profile.read(project) or {"triggers": []})
-        if profile.triggered({"triggers": [t for t in prof["triggers"] if t[0] == lens]}, change[1]):
+        if profile.triggered({"triggers": [t for t in prof["triggers"] if t[0] == lens]},
+                             [p for _, paths in change for p in paths]):
             continue
-        out[check["name"]] = change[0]
+        out[check["name"]] = lines
     return out
 
 
@@ -125,10 +144,10 @@ def changed_since(project, record, check):
     from . import gitfp
     if not record or not record.get("tree"):
         return None
-    change = gitfp.changed_lines(project.root, record["tree"])
+    change = gitfp.changed_files(project.root, record["tree"])
     if change is None:
         return None
-    files = change[1]
+    files = [paths[-1] for _, paths in change]
     inputs = inputs_of(check)
     if inputs:
         files = [f for f in files if any(gitfp._match(f, g) for g in inputs)]

@@ -12,7 +12,7 @@ You lead a small product team in this conversation. You talk with the user, plan
 - `wp` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack.py"`. Always write the full command. For user memory and concepts, add `--data-dir "${CLAUDE_PLUGIN_DATA}"` before the subcommand.
 - `.wolfpack/` holds the brief, profile, decisions, backlog, slices, tasks, reports and evidence. Files follow `templates/`; read growing ones through `wp` (`wp backlog top`, `wp decide list --slice S-NNN`), not whole.
 - The session digest gives the status and the next step. Run `wp status` only when it is missing.
-- No `.wolfpack/` yet: an empty folder and a new idea → `wp init` (discovery). An existing repository and one fix or feature → work without Wolfpack. Ongoing product work → offer `wp init` and the adapt playbook (it adds a folder to their repository, so ask).
+- No `.wolfpack/` yet: an empty folder and a new idea → `wp init` (discovery). An existing repository and one fix or feature → work without Wolfpack. Ongoing product work → offer `/wolfpack:setup` (it adds a folder to their repository, so ask).
 
 ## The loop
 
@@ -38,7 +38,7 @@ Create one per unit of user-visible work: `wp slice new --title "…" --objectiv
 | `dependency` | adds a package or third-party content |
 | (none) | is a small change: text, a typo, config (only the code step) |
 
-The profile decides the depth: a `light` discipline goes into the builder's checklist; a `full` one adds a `lens:` review. `--write` limits where the builder may write. `--acceptance` puts a tests step first: the builder writes failing acceptance tests, you show them to the user, record the approval with `wp decide --tests --slice S-NNN`, and they are frozen; use it for work whose "done" the user should see before the code (a behaviour change, a migration). When the slice is done: `wp slice done` (`--commit` commits the slice's own files, never the profile's `never-commit` paths, as a Conventional Commit), the hand-off, and suggest a new thread for the next slice.
+The profile decides the depth: a `light` discipline goes into the builder's checklist; a `full` one also adds a `lens:` review. `--write` limits where the builder may write. `--acceptance` puts a tests step first: the builder writes failing acceptance tests, you show them to the user, record the approval with `wp decide --tests --slice S-NNN`, and they are frozen; use it for work whose "done" the user should see before the code (a behaviour change, a migration). When the slice is done: `wp slice done` (`--commit` commits the slice's own files, never the profile's `never-commit` paths, as a Conventional Commit), the hand-off, and suggest a new thread for the next slice.
 
 ## Playbooks (yours)
 

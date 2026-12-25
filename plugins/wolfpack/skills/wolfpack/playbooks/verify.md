@@ -7,7 +7,7 @@ Goal: every check of the slice has a satisfying receipt on the current code. A c
 - After each code or fix report it runs the slice's command checks (`wp check`), records CLEAR, BLOCK or INCONCLUSIVE, and on BLOCK writes a fix task with the failing log.
 - For each `lens:` check it writes a review task for `wolfpack:verifier`. Start all review tasks it prints in one message: they run in parallel. Do not paste your reasoning into the prompt; the task file is the whole brief.
 - On a BLOCK review it writes one fix task and one re-review. If the re-review still blocks, it stops: tell the user what is left and ask whether to run a third review (about the cost of the first), waive the check, or split the rest into a new slice. Never start a third review on your own.
-- A CLEAR review carries across later edits of up to 40 changed lines that touch none of its path triggers.
+- A CLEAR review carries across later edits of up to 40 changed lines that touch none of its path triggers. For security, privacy, accessibility and performance, tests and project docs do not count toward the 40; a privacy notice, terms or a licence does.
 
 ## INCONCLUSIVE and waivers
 

@@ -2,6 +2,7 @@
 """Wolfpack state CLI. The lead and the agents run it through Bash; hooks import the same library.
 
   init      create .wolfpack/ (mode: discover for an empty folder, build otherwise); --ci adds a PR workflow
+  setup     set the project up, or bring .wolfpack/ to the installed version (adds only; safe to repeat)
   ci        what a pull request must pass: tests, the receipt chain, the profile, the templates
   status    where the work stands
   profile   the discipline matrix as the plugin reads it; --check lists what is wrong
@@ -42,15 +43,12 @@ if sys.version_info < (3, 11):  # before the wplib imports; keep this file reada
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wplib import fm, forms, friction, gitfp, memory, paths, profile, receipts, records, runs, store, tasks  # noqa: E402
+from wplib import fm, forms, friction, gitfp, memory, paths, profile, receipts, records, runs, store, tasks, upgrade  # noqa: E402
 
 PLACEHOLDERS = {".git", ".claude", ".gitkeep", ".DS_Store", ".wolfpack", ".idea", ".vscode"}
-SEED_FORMS = {"brief.md": "brief", "profile.md": "profile", "decisions.md": "decisions", "backlog.md": "backlog"}
-SEED_FILES = ["memory.md", "lessons.md"]
-SEED_DIRS = ["slices", "decisions", "backlog", "tasks", "reports", "research", "reviews", "notes", "archive",
-             "state/logs"]
 REQUIRED_BRIEF = ["Problem", "Users", "Platforms", "MVP scope"]
 STATUSES = ["planned", "active", "awaiting-user", "done", "dropped"]
+READ_ONLY = {"status", "stats", "chain", "diff", "lint", "ci"}  # these run on state from a newer Wolfpack
 OUTPUT_TAIL = 15
 SLICE_CRITERIA = 5  # above this, `slice new` suggests a split (a size hint, not a rule)
 
@@ -181,15 +179,15 @@ def cmd_init(args):
     if mode == "auto":
         mode = "discover" if is_empty_project(project.root) else "build"
     created = []
-    for d in SEED_DIRS:
+    for d in upgrade.DIRS:
         (project.wp / d).mkdir(parents=True, exist_ok=True)
-    for name, kind in SEED_FORMS.items():
+    for name, kind in upgrade.FORMS.items():
         target = project.file(name)
         if not target.exists():
             log = None if forms.load(kind)[0].get("owner") == "script" else f"{today()} script: created by wp init."
             store.atomic_write(target, forms.instantiate(kind, log=log))
             created.append(name)
-    for name in SEED_FILES:
+    for name in upgrade.FILES:
         target = project.file(name)
         if not target.exists():
             shutil.copyfile(paths.TEMPLATES / name, target)
@@ -205,13 +203,36 @@ def cmd_init(args):
             install_ci(project)
         return 0
     with store.ledger_tx(project) as ledger:
-        ledger.update(mode=mode, created=store.now(), plugin_version=paths.plugin_version())
+        ledger.update(mode=mode, created=store.now(), plugin_version=paths.plugin_version(),
+                      setup_version=paths.plugin_version())
     store.event(project, "init", mode=mode)
     say(f"initialized .wolfpack/ in {mode} mode",
         "discover: writes outside .wolfpack/ and prototypes/ stay locked until the brief is sealed"
         if mode == "discover" else "build: next, run the adapt playbook to fill profile.md")
     if args.ci:
         install_ci(project)
+    return 0
+
+
+def cmd_setup(args):
+    """`init` for a new project; for one that has .wolfpack/, add what the installed version expects."""
+    project = project_of(args)
+    if not project.initialized:
+        return cmd_init(argparse.Namespace(project=args.project, mode="auto", ci=False))
+    before, mine = upgrade.last_setup(store.load_ledger(project)), paths.plugin_version()
+    fixed = migrate(project)
+    writes, added, left = upgrade.plan(project)
+    upgrade.apply(project, writes)
+    with store.ledger_tx(project) as ledger:
+        ledger["setup_version"] = mine
+    if fixed or added or before != mine:
+        store.event(project, "setup", before=before, version=mine, added=added)
+    say(f"Wolfpack {before or 'unknown'} -> {mine}" if before != mine else f"Wolfpack {mine}",
+        *(f"fixed: {f}" for f in fixed), *(f"added: {a}" for a in added))
+    if left:
+        say("needs a judgement (nothing was changed for these):", *(f"  {l}" for l in left))
+    elif not added:
+        say(".wolfpack/ already follows this version")
     return 0
 
 
@@ -359,6 +380,8 @@ def cmd_status(args):
     need_init(project)
     if args.timeline:
         return timeline(project, args.timeline if args.timeline is not True else None)
+    if upgrade.newer_state(project) and not args.json:
+        say(upgrade.newer_note(project) + ".")
     st = build_status(project)
     if args.json:
         print(json.dumps(st, indent=2))
@@ -978,7 +1001,7 @@ def cmd_check(args):
     for name, count in repeated.items():
         say(f"{name} failed {count} times the same way: stop retrying; test the premise before the next change")
     for name, lines in receipts.carried(project, sid, snap["checks"], fp).items():
-        say(f"{name}: CLEAR carried from its review ({lines} lines changed since, none in its path triggers; "
+        say(f"{name}: CLEAR carried from its review ({lines} lines that count changed since, none in its path triggers; "
             f"more than {receipts.CARRY_LINES} needs a new review)")
     left = receipts.outstanding(project, sid, snap["checks"], fp)
     say("all checks satisfied" if not left else
@@ -1087,7 +1110,7 @@ PROPORTION_AT = 3  # TODO(pilot): fix steps one check causes, across slices, bef
 CHAIN_AT = 2       # TODO(pilot): continuations of one step before the slice's bars are weighed; a guess
 
 
-def weigh_fix(project, names):
+def weigh_fix(project, sid, names):
     """Count one fix step for each check, across the project. Returns the checks that reached PROPORTION_AT;
     their count starts again, so a kept bar is weighed again after as many more fixes."""
     hit = []
@@ -1099,7 +1122,7 @@ def weigh_fix(project, names):
                 hit.append(name)
                 counts[name] = 0
     if hit:
-        store.event(project, "rule_weighed", checks=hit)
+        store.event(project, "rule_weighed", slice=sid, checks=hit)
     return hit
 
 
@@ -1303,7 +1326,7 @@ def builder_step(project, sid, i, steps, snap, redo, cont=False):
                              + "Fix the cause, not the test.")
                 fix = {"role": "builder", "mode": "fix", "extra": True, "objective": objective, "read": logs}
                 fix["for"] = sorted(left)  # the checks behind it (the feedback report names them)
-                hold = weigh_fix(project, list(left))
+                hold = weigh_fix(project, sid, list(left))
                 if hold:
                     fix["weigh"] = {"why": f"{', '.join(hold)} sent the work back {PROPORTION_AT} times", "checks": hold}
                 steps = store.load_ledger(project)["slices"][sid]["steps"]
@@ -1377,7 +1400,7 @@ def review_steps(project, sid, i, steps, snap):
                "objective": f"Fix the BLOCK findings of the {', '.join(blocking)} review(s), and the small P1 findings "
                             "in the change in the same pass. Leave the rest for the backlog."}
         fix["for"] = [f"lens:{lens}" for lens in blocking]
-        hold = weigh_fix(project, fix["for"])
+        hold = weigh_fix(project, sid, fix["for"])
         if hold:
             fix["weigh"] = {"why": f"{', '.join(hold)} sent the work back {PROPORTION_AT} times", "checks": hold}
         again = [{"role": "verifier", "mode": lens, "rereview": True, "extra": True} for lens in blocking]
@@ -1463,7 +1486,7 @@ def advance(project, sid, redo, cont=False):
             fix = {"role": "builder", "mode": "fix", "extra": True,
                    "objective": f"Make the failing checks pass: {', '.join(failing)}. Fix the cause, not the test."}
             fix["for"] = failing
-            hold = weigh_fix(project, failing)
+            hold = weigh_fix(project, sid, failing)
             if hold:
                 fix["weigh"] = {"why": f"{', '.join(hold)} sent the work back {PROPORTION_AT} times", "checks": hold}
             snap["steps"] = steps + tasks.number(snap, sid, [fix])
@@ -1963,7 +1986,10 @@ def recover(project):
 
 
 def migrate(project):
-    """Recover from a crash and bring the ledger to the current schema. Returns what was fixed."""
+    """Recover from a crash and bring the ledger to the current schema. Returns what was fixed.
+    State that a newer Wolfpack wrote stays as it is."""
+    if upgrade.newer_state(project):
+        return []
     project.state.mkdir(parents=True, exist_ok=True)
     fixed = recover(project) if project.ledger.exists() or project.events.exists() else []
     with store.ledger_tx(project) as ledger:
@@ -2068,6 +2094,8 @@ def parser():
     p.add_argument("--mode", choices=["auto", "discover", "build"], default="auto")
     p.add_argument("--ci", action="store_true", help="add a pull-request workflow (.github/workflows/wolfpack.yml)")
     p.set_defaults(func=cmd_init)
+
+    sub.add_parser("setup").set_defaults(func=cmd_setup)
 
     p = sub.add_parser("ci")
     p.add_argument("--timeout", type=int, default=1800)
@@ -2289,6 +2317,8 @@ def main(argv=None):
     if args.command == "memory" and args.action != "show" and not args.text:
         ap.error(f"memory {args.action} needs text")
     try:
+        if args.command not in READ_ONLY and upgrade.newer_state(project_of(args)):
+            raise Refused(upgrade.newer_note(project_of(args)) + "; nothing was changed")
         return args.func(args)
     except Refused as exc:
         print(f"refused: {exc}", file=sys.stderr)

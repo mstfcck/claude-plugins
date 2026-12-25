@@ -99,6 +99,8 @@ class WeighTest(NextBase):
         self.assertNotIn("needs the user", out)  # the lead decides; nobody waits
         self.assertNotIn("task: .wolfpack/tasks/S-001-2.md", out)
         self.assertEqual(self.ledger()["fix_counts"]["unit"], 0)
+        weighed = [e for e in store.read_jsonl(self.project.events) if e["event"] == "rule_weighed"]
+        self.assertEqual([(e["slice"], e["checks"]) for e in weighed], [("S-001", ["unit"])])
         fix = self.ledger()["slices"]["S-001"]["steps"][-1]
         self.assertEqual((fix["mode"], fix["weigh"]["checks"], fix["for"]), ("fix", ["unit"], ["unit"]))
         out = self.wp("next", "--redo")  # the lead keeps the bar

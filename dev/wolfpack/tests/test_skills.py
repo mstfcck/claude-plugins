@@ -86,13 +86,13 @@ class PlaybookTest(unittest.TestCase):
 
 class ShortcutTest(unittest.TestCase):
     def test_shortcuts_cost_nothing_until_typed(self):
-        for name in ("status", "learn", "next", "idea"):
+        for name in ("status", "learn", "next", "idea", "setup"):
             fields, _ = body(SKILLS / name / "SKILL.md")
             self.assertIs(fields.get("disable-model-invocation"), True, name)
             self.assertIn("wolfpack.py", fields.get("allowed-tools", ""), name)
 
     def test_injected_commands_cannot_fail_outside_a_project(self):
-        for name in ("status", "learn", "next", "idea"):
+        for name in ("status", "learn", "next", "idea", "setup"):
             text = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
             for cmd in re.findall(r"!`([^`]+)`", text):
                 self.assertTrue("--soft" in cmd or "--scope user" in cmd or "--scope project" in cmd, cmd)

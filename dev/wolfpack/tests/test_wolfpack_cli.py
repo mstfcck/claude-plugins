@@ -79,7 +79,7 @@ class InitTest(Base):
     def test_existing_repo_starts_in_build_mode(self):
         self.ok("init")
         self.assertEqual(self.ledger()["mode"], "build")
-        for name in wolfpack.SEED_FILES + [".gitignore"]:
+        for name in wolfpack.upgrade.FILES + [".gitignore"]:
             self.assertTrue((self.project.wp / name).exists(), name)
         self.assertTrue(self.project.logs.is_dir())
 
@@ -329,6 +329,50 @@ class ReceiptTest(Base):
         self.assertIn("all checks satisfied", out)
         (self.root / "big.py").write_text("x = 1\n" * 60)
         self.assertIn("lens:security (STALE:", self.refused("slice", "done"))
+
+    def write(self, rel, content):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        (path.write_bytes if isinstance(content, bytes) else path.write_text)(content)
+
+    @unittest.skipUnless(HAS_GIT, "needs git")
+    def test_tests_and_docs_do_not_end_the_carry_of_a_product_lens(self):
+        self.started_slice("lens:security")
+        self.ok("receipt", "--review", self.review("CLEAR"))
+        self.write("tests/test_app.py", "x = 1\n" * 60)
+        self.write("src/cart.test.ts", "x\n" * 60)
+        self.write("tests/shots/a.png", b"\0\1" * 50)
+        self.write("docs/guide.md", "text\n" * 60)
+        self.write("CHANGELOG.md", "text\n" * 60)
+        self.assertIn("lens:security: CLEAR carried from its review (0 lines", self.ok("check"))
+
+    @unittest.skipUnless(HAS_GIT, "needs git")
+    def test_product_content_and_promises_still_end_the_carry(self):
+        for rel, content in (("content/page.md", "text\n" * 60), ("docs/privacy.md", "text\n" * 60),
+                             ("requirements.txt", "a\n" * 60), ("assets/logo.png", b"\0\1" * 50),
+                             ("src/latest/app.ts", "x\n" * 60)):
+            self.assertTrue(receipts._counts("privacy", rel), rel)
+        self.started_slice("lens:security")
+        self.ok("receipt", "--review", self.review("CLEAR"))
+        self.write("assets/logo.png", b"\0\1" * 50)
+        self.assertIn("lens:security (STALE: assets/logo.png changed)", self.refused("slice", "done"))
+
+    @unittest.skipUnless(HAS_GIT, "needs git")
+    def test_a_lens_about_tests_or_docs_counts_every_file(self):
+        self.started_slice("lens:qa")
+        self.ok("receipt", "--review", self.review("CLEAR", "S-001-qa.md"))
+        self.write("tests/test_app.py", "x = 1\n" * 60)
+        self.assertIn("lens:qa (STALE:", self.refused("slice", "done"))
+
+    @unittest.skipUnless(HAS_GIT, "needs git")
+    def test_a_rename_out_of_a_trigger_path_ends_the_carry(self):
+        self.write("auth/login.py", "ok = True\n" * 20)
+        self.started_slice("lens:security")
+        prof = self.project.file("profile.md")
+        prof.write_text(prof.read_text().replace("## Path triggers", "## Path triggers\n- security: auth/**", 1))
+        self.ok("receipt", "--review", self.review("CLEAR"))
+        (self.root / "auth" / "login.py").rename(self.root / "login.py")
+        self.assertIn("lens:security (STALE: login.py changed)", self.refused("slice", "done"))
 
     @unittest.skipUnless(HAS_GIT, "needs git")
     def test_carry_stops_at_the_lens_path_triggers(self):

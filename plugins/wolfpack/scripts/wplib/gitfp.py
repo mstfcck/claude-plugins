@@ -69,21 +69,24 @@ def snapshot(root):
         return None
 
 
-def changed_lines(root, tree):
-    """(lines added + removed, files) between a snapshot tree and the working tree now, or None."""
+def changed_files(root, tree):
+    """[(lines added + removed, paths)] between a snapshot tree and the working tree now, or None. A binary
+    file counts as 100 lines; a renamed file has its old and its new path."""
     now = snapshot(root)
     if not tree or not now:
         return None
     try:
-        out = _git(root, "diff", "--numstat", tree, now).decode()
+        out = _git(root, "diff", "--numstat", "-z", tree, now).decode(errors="replace")
     except (RuntimeError, OSError, subprocess.TimeoutExpired):
         return None
-    lines, files = 0, []
-    for row in out.splitlines():
+    changes, rows = [], iter(out.split("\0"))
+    for row in rows:
+        if not row:
+            continue
         added, removed, name = row.split("\t", 2)
-        lines += (int(added) if added.isdigit() else 50) + (int(removed) if removed.isdigit() else 50)
-        files.append(name)
-    return lines, files
+        names = [name] if name else [next(rows), next(rows)]  # a rename: the two paths follow
+        changes.append((sum(int(n) if n.isdigit() else 50 for n in (added, removed)), names))
+    return changes
 
 
 def _match(rel, pattern):

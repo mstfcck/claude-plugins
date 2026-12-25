@@ -6,7 +6,7 @@ Goal: a `.wolfpack/profile.md` that says how this project is built, tested and c
 
 - `none`: does not apply. Most disciplines start here.
 - `light`: the builder self-checks the pack's short checklist while building (`wp next` puts it in the task).
-- `full`: the pack applies, and slices that touch it get a `lens:<discipline>` check.
+- `full`: the pack applies, and slices that touch it get the same checklist and a `lens:<discipline>` check.
 
 Raise a depth only with evidence: a code path, a brief item, a market, a data type. Write the evidence in the row's "Why" column.
 
@@ -44,4 +44,4 @@ Under "Path triggers", one line per discipline with the project's own paths that
 
 Re-run adapt when a new platform, market, data type or paid service appears, after a P2 decision, or when the user asks. Change only the rows the change affects, and tell the user what changed and why.
 
-**After a plugin update** the session digest names profile problems, such as a row for a discipline the new version added. Add the row at `none` unless the code or the brief gives evidence for more, tell the user in one line, and run `wp profile --check`. State in `.wolfpack/state/` is migrated by the plugin itself; never edit it.
+**After a plugin update** `wp setup` (`/wolfpack:setup`) adds the files, sections and fields the new version expects and names what needs a judgement, such as a row for a discipline the new version added. Add the row at `none` unless the code or the brief gives evidence for more, tell the user in one line, and run `wp profile --check`. State in `.wolfpack/state/` is migrated by the plugin itself; never edit it.

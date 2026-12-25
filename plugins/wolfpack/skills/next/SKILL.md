@@ -8,6 +8,6 @@ Wolfpack state for this project:
 
 !`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack.py" status --soft`
 
-If Wolfpack is set up here, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack.py" next` and do what it says: start the agent it names, with the model it names and the prompt `Task: <path>`, then run it again with the agent's report. If it says the user is needed, ask them in plain words with options and your recommendation. If Wolfpack is not set up, say so and offer to set it up.
+If Wolfpack is set up here, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack.py" next` and do what it says: start the agent it names, with the model it names and the prompt `Task: <path>`, then run it again with the agent's report. If it says the user is needed, ask them in plain words with options and your recommendation. If Wolfpack is not set up, say so and suggest `/wolfpack:setup`.
 
 Focus: $ARGUMENTS
