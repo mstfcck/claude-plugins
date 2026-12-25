@@ -14,13 +14,18 @@ make package-gemini-use
 
 A new folder in `plugins/` gets every command without a change to the `Makefile`. Put its tests in `dev/<plugin>/tests/`, and commands that only it needs in `dev/<plugin>/plugin.mk`.
 
+## Issues
+
+Choose a form in [New issue](https://github.com/mstfcck/claude-plugins/issues/new/choose). Claude Code often makes the change from the issue alone, so facts and exact words help more than a guess about the cause. The forms are in `.github/ISSUE_TEMPLATE/`; the label of each field becomes a heading in the issue, and CLAUDE.md uses some of these headings by name.
+
 ## Pull requests
 
 Every change to `main` goes through a pull request. A rule on GitHub refuses a direct push, for the owner too.
 
 1. Work on a branch, or in a fork if you cannot push to this repository, and keep one subject in one pull request.
 2. Run `make format` and `make check`. CI runs the same checks on the oldest and the newest Python that we support, and a pull request is merged only when they pass.
-3. Start the commit title with its kind: `feat:`, `fix:`, `refactor:`, `docs:`, `test:` or `chore:`.
+3. Fill in the pull request template, `.github/PULL_REQUEST_TEMPLATE.md`. Say openly what you did not check.
+4. Start the commit title with its kind: `feat:`, `fix:`, `refactor:`, `docs:`, `test:` or `chore:`.
 
 A change in behavior needs a test.
 
@@ -33,7 +38,7 @@ The rule on `main` names the two CI checks, for example `checks (3.11)`. When yo
 1. Make `plugins/<plugin>/.claude-plugin/plugin.json` with `name`, `version` (`0.1.0`), `description`, `author`, `homepage`, `repository`, `license` and `icon`. The easiest way is to copy the one of `startup-playbook`.
 2. Add the skills, commands, agents or hooks next to `.claude-plugin/`, not in it. Refer to files of the plugin with `${CLAUDE_PLUGIN_ROOT}`, never with a path on your computer.
 3. Add `README.md`, `CHANGELOG.md` and `LICENSE`, as described in "File format", and a 512 by 512 pixel `logo.png`. Keep its source in `dev/<plugin>/logo.svg`.
-4. Add the plugin to `.claude-plugin/marketplace.json`, with the same description as in `plugin.json`, and to the table in the root `README.md`.
+4. Add the plugin to `.claude-plugin/marketplace.json`, with the same description as in `plugin.json`, to the table in the root `README.md`, and to the "Plugin" list of the forms in `.github/ISSUE_TEMPLATE/`.
 5. If it has code, put tests in `dev/<plugin>/tests/`.
 6. Run `make format` and `make check`.
 

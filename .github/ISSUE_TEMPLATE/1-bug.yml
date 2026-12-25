@@ -1,0 +1,106 @@
+name: Something does not work
+description: A plugin stops, shows an error, does nothing, or cannot be installed or updated.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You need no technical knowledge. Write what you saw, in English or in your own language. Leave a field empty if you do not know the answer: an empty field is better than a guess.
+
+        **This page is public.** Remove passwords, keys, names, email addresses and private code or text before you paste.
+
+        **Is it a security problem?** Do not describe it here. [Report it privately](https://github.com/mstfcck/claude-plugins/security/advisories/new): only you and the owner of this repository see it.
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - wolfpack
+        - startup-playbook
+        - simplified-technical-english
+        - gemini-use
+        - The marketplace or the repository
+        - I am not sure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, one step on each line, from the start. Copy the exact command or the exact words you typed to Claude.
+      placeholder: |
+        1. I opened Claude Code in an empty folder.
+        2. I typed: /wolfpack:setup
+        3. I answered "yes" to the first question.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Only what you saw. There is a field for your ideas about the cause below.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What should happen after the last step. The fix is checked against this.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error message or output
+      description: Paste the text as it is, without changes, except for the private parts. Write [removed] in their place.
+      render: text
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often it happens
+      options:
+        - Every time
+        - Sometimes
+        - I tried only once
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: 'Ask Claude: "Run `claude plugin list` and `claude --version`, and tell me the versions."'
+      placeholder: 0.1.0
+  - type: input
+    id: claude-code-version
+    attributes:
+      label: Claude Code version
+      placeholder: 2.1.0
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where you use Claude Code
+      options:
+        - Terminal
+        - Desktop app
+        - Web or phone (cloud session)
+        - VS Code or JetBrains
+        - Somewhere else
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Windows with WSL
+        - Linux
+  - type: textarea
+    id: guess
+    attributes:
+      label: Guess about the cause (not checked)
+      description: Your own idea, or one from an AI. It is read as a guess, not as a fact.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed passwords, keys, personal data and private code. I know that this page is public.
+          required: true

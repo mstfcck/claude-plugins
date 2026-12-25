@@ -64,6 +64,39 @@ class MarketplaceTest(unittest.TestCase):
                 self.assertIsNone(re.search(rb"/Users/[a-z]|/home/[a-z]+/", path.read_bytes()), "a local path")
 
 
+class IssueFormTest(unittest.TestCase):
+    """The forms are YAML, which the standard library cannot read, so this reads their lines."""
+
+    FORMS = sorted(p for p in (REPO / ".github" / "ISSUE_TEMPLATE").glob("*.yml") if p.name != "config.yml")
+
+    def test_the_forms_offer_every_plugin(self):
+        names = [e["name"] for e in MARKET["plugins"]]
+        found = 0
+        for form in self.FORMS:
+            block = re.search(r"(?m)^    id: plugin\n(?:    .*\n)*?      options:\n((?:        - .*\n)+)",
+                              form.read_text(encoding="utf-8"))
+            if block:
+                found += 1
+                options = re.findall(r"- (.*)", block[1])
+                with self.subTest(form=form.name):
+                    # A plugin name has no spaces; the other choices are sentences.
+                    self.assertEqual([o for o in options if " " not in o], names)
+        self.assertEqual(found, 3, "the bug, result and idea forms ask for the plugin")
+
+    def test_claude_md_names_fields_that_exist(self):
+        labels = set()
+        for form in self.FORMS:
+            labels.update(re.findall(r"(?m)^      label: (.*)$", form.read_text(encoding="utf-8")))
+        template = (REPO / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
+        labels.update(re.findall(r"(?m)^## (.*)$", template))
+        rules = (REPO / "CLAUDE.md").read_text(encoding="utf-8")
+        rules = rules.split("## When the work starts from an issue")[1].split("## Ask the user first")[0]
+        rules = rules.replace('"None"', "")
+        for name in re.findall(r'"([^"]+)"', rules):
+            with self.subTest(field=name):
+                self.assertTrue(any(label.startswith(name) for label in labels))
+
+
 class LinkTest(unittest.TestCase):
     def test_links_to_files_work(self):
         listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.md"], cwd=REPO,

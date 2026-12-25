@@ -1,0 +1,60 @@
+name: Idea for a change or a new plugin
+description: Something a plugin should do and does not, a better way to do it, or a plugin that does not exist yet.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You need no technical knowledge. Write in English or in your own language, and put one idea in one issue.
+
+        **This page is public.** Leave out passwords, keys, personal data and private plans.
+
+        **Is it a security problem?** Do not describe it here. [Report it privately](https://github.com/mstfcck/claude-plugins/security/advisories/new): only you and the owner of this repository see it.
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - wolfpack
+        - startup-playbook
+        - simplified-technical-english
+        - gemini-use
+        - A new plugin
+        - The marketplace or the repository
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What you want to get done, what stops you today, and what you do instead. For a new plugin, also who would use it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What it should do
+      description: Describe what you type or do, and what you then get. You do not need to know how it is built.
+      placeholder: "I type: /wolfpack:status short. I get one line with the open work and the next step."
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Things that anyone can check with yes or no, one on each line.
+      placeholder: |
+        - With open work, the answer is one line and names the next step.
+        - Without open work, the answer says so.
+    validations:
+      required: true
+  - type: textarea
+    id: keep
+    attributes:
+      label: What must not change
+      description: What you use today and want to keep as it is.
+  - type: textarea
+    id: needs
+    attributes:
+      label: Accounts, services or programs it needs
+      description: For example a website, a paid account, or a program on the computer. Do not write the login details.
