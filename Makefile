@@ -70,7 +70,7 @@ $(call each,bump): bump-%:
 	@test -n "$(V)" || { echo "Set V, for example: make bump-$* V=patch"; exit 2; }
 	@$(PY) dev/plugins.py bump $* "$(V)"
 
-## release  release-<plugin> : GitHub release for each new version (CI does this after a push to main)
+## release  release-<plugin> : GitHub release for each new version (CI does this after a merge into main)
 release:
 	$(PY) dev/plugins.py release
 $(call each,release): release-%:
