@@ -1,0 +1,9 @@
+# With false, only people who can write to the repository see "Blank issue".
+blank_issues_enabled: false
+contact_links:
+  - name: Help with an install or an update
+    url: https://github.com/mstfcck/claude-plugins#install
+    about: The commands to install and update a plugin. An update may already have the fix.
+  - name: Security problem
+    url: https://github.com/mstfcck/claude-plugins/security/advisories/new
+    about: Report it privately. Do not open a public issue for it.

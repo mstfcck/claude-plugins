@@ -1,0 +1,87 @@
+name: Wrong or unhelpful result
+description: Nothing crashed, but what the plugin wrote, advised or did is wrong or not useful.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You need no technical knowledge. Write in English or in your own language. Leave a field empty if you do not know the answer: an empty field is better than a guess.
+
+        **This page is public.** Remove passwords, keys, names, email addresses and private code or text before you paste.
+
+        **Is it a security problem?** Do not describe it here. [Report it privately](https://github.com/mstfcck/claude-plugins/security/advisories/new): only you and the owner of this repository see it.
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - wolfpack
+        - startup-playbook
+        - simplified-technical-english
+        - gemini-use
+        - I am not sure
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Exact prompt or command
+      description: Copy what you typed to Claude, word for word.
+      placeholder: Rewrite docs/maintenance.md in Simplified Technical English
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: Material the plugin worked on
+      description: A short piece of the text, code or idea that shows the problem. If yours is private, write a similar example.
+      render: text
+  - type: textarea
+    id: actual
+    attributes:
+      label: Result you got
+      description: Copy the part that is wrong. If something is missing, or the plugin did something you did not ask for, write that.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why it is wrong or unhelpful
+      description: If a rule, a source or the plugin's README says otherwise, name it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What a good result looks like
+      description: Write the result you wanted, or what must be true about it. The change is checked against this.
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often it happens
+      options:
+        - Every time
+        - Sometimes
+        - I tried only once
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: 'Ask Claude: "Run `claude plugin list` and tell me the version of the plugin."'
+      placeholder: 0.1.0
+  - type: input
+    id: model
+    attributes:
+      label: Claude model
+      description: The name next to the message box, or what `/model` shows. The same prompt can give another result on another model.
+      placeholder: Opus 5.6
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed passwords, keys, personal data and private code. I know that this page is public.
+          required: true

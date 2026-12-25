@@ -1,0 +1,35 @@
+name: Documentation is wrong or unclear
+description: A README, a changelog or another text in this repository is wrong, missing or hard to understand.
+labels: [documentation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or in your own language. **This page is public:** leave out personal data.
+
+        If a plugin does not work as its README says and you do not know which one is right, choose "Something does not work" instead.
+  - type: input
+    id: location
+    attributes:
+      label: Where it is
+      description: The link to the page, and the heading if you know it.
+      placeholder: https://github.com/mstfcck/claude-plugins/tree/main/plugins/wolfpack#install
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: What it says now
+      description: Copy the sentence. Leave this empty if the information is missing.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong, missing or unclear
+      description: If you followed the text, say what you did and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What it should say or answer
+      description: The correct text and how you know it, or the question that the text must answer.
