@@ -62,7 +62,7 @@ class Base(unittest.TestCase):
         return text
 
     def ledger(self):
-        return json.loads(self.project.ledger.read_text())
+        return store.load_ledger(self.project)
 
     def started_slice(self, *checks):
         self.ok("init")

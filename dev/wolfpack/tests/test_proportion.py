@@ -42,7 +42,7 @@ class CallBudgetTest(NextBase):
         builder = {"agent_id": "b1", "agent_type": "wolfpack:builder", "cwd": str(self.root)}
         for i in range(n):
             hook.on_pre_tool({"tool_name": "Bash", "tool_input": {"command": f"echo {i}"}, **builder})
-        return [e for e in store.read_jsonl(self.project.events) if e["event"] == "over_budget"]
+        return [e for e in store.all_events(self.project) if e["event"] == "over_budget"]
 
     def test_three_times_the_median_of_the_mode(self):
         prof = self.project.file("profile.md")
@@ -99,7 +99,7 @@ class WeighTest(NextBase):
         self.assertNotIn("needs the user", out)  # the lead decides; nobody waits
         self.assertNotIn("task: .wolfpack/tasks/S-001-2.md", out)
         self.assertEqual(self.ledger()["fix_counts"]["unit"], 0)
-        weighed = [e for e in store.read_jsonl(self.project.events) if e["event"] == "rule_weighed"]
+        weighed = [e for e in store.all_events(self.project) if e["event"] == "rule_weighed"]
         self.assertEqual([(e["slice"], e["checks"]) for e in weighed], [("S-001", ["unit"])])
         fix = self.ledger()["slices"]["S-001"]["steps"][-1]
         self.assertEqual((fix["mode"], fix["weigh"]["checks"], fix["for"]), ("fix", ["unit"], ["unit"]))

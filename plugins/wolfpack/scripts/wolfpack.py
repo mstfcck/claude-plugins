@@ -341,7 +341,7 @@ def build_status(project):
         out["active_title"] = fields.get("title")
         out["active_status"] = fields.get("status")
         out["steps"] = [{k: s.get(k) for k in ("task", "role", "mode", "status")} for s in snap.get("steps", [])]
-    out["issues"] = sum(1 for _ in store.read_jsonl(project.issues))
+    out["issues"] = len(store.all_issues(project))
     return out
 
 
@@ -1956,7 +1956,7 @@ MIGRATIONS = {}  # schema_version -> function(project, ledger) -> [what changed]
 def recover(project):
     """Repair what a crash can leave: temp files and an unreadable ledger (rebuilt from events)."""
     fixed = []
-    for tmp in project.state.glob(".*.tmp"):
+    for tmp in [*project.state.glob(".*.tmp"), *project.logs.glob(".*.tmp")]:
         tmp.unlink()
         fixed.append(f"removed {tmp.name}")
     try:
@@ -2055,7 +2055,7 @@ def cmd_feedback(args):
     project = project_of(args)
     need_init(project)
     text = " ".join(" ".join(args.text).split())
-    if args.action == "reset":  # a marker: the report starts here; events.jsonl keeps everything
+    if args.action == "reset":  # a marker: the report starts here; the event files keep everything
         store.event(project, "feedback_reset")
         store.atomic_write(project.wp / "feedback.md", friction.render(project, args.since, today()))
         say("feedback reset: the next report counts from now (nothing was deleted)")

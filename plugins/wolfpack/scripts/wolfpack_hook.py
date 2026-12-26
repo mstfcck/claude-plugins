@@ -2,7 +2,7 @@
 """Wolfpack hook dispatcher: `wolfpack_hook.py <Event>` with the hook input on stdin.
 
 Quiet on success. Outside a Wolfpack project only the global policy rules run. A crash fails open
-(logged to .wolfpack/state/issues.jsonl), except a Bash call, which then goes to the user (`ask`).
+(logged to .wolfpack/state/logs/issues.jsonl), except a Bash call, which then goes to the user (`ask`).
 """
 import hashlib
 import json
@@ -131,7 +131,7 @@ def update_note(project, before):
         return None
     _, added, left = upgrade.plan(project)
     with store.ledger_tx(project) as ledger:
-        ledger["setup_version"] = before if added or left else mine
+        ledger["setup_seen"] = before if added or left else mine  # setup_version is committed: only setup writes it
     return (f"Wolfpack was updated here, {before} -> {mine}. Tell the user: "
             + ("this project needs `/wolfpack:setup`, which adds what the new version expects." if added or left
                else "nothing to do in this project; `CHANGELOG.md` of the plugin says what changed."))
@@ -169,7 +169,7 @@ def digest(project, source, update=None):
             lines.append(f"profile.md has {len(errors)} problem(s), e.g. {clip(errors[0], 150)}; "
                          "`profile --check` lists them; fix them with the adapt playbook (Refresh)")
     if st["issues"]:
-        lines.append(f"Harness issues logged: {st['issues']} (.wolfpack/state/issues.jsonl)")
+        lines.append(f"Harness issues logged: {st['issues']} (.wolfpack/state/logs/issues.jsonl)")
     contract = "\n".join(LEAD_CONTRACT)
     text = "\n".join(lines)
     room = DIGEST_CHARS - len(contract) - 1  # the contract is never cut

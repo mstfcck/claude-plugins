@@ -104,7 +104,7 @@ class HookBase(unittest.TestCase):
         return self.decision("Bash", command=command, _extra=extra)
 
     def ledger(self):
-        return json.loads(self.project.ledger.read_text())
+        return store.load_ledger(self.project)
 
     def set_ledger(self, **fields):
         with store.ledger_tx(self.project) as ledger:
@@ -252,7 +252,7 @@ class PolicyTest(HookBase):
         self.bash("npm publish")
         hook.on_post_tool({"tool_name": "Bash", "tool_input": {"command": "npm publish"},
                            "tool_response": {"stdout": "ok", "stderr": ""}})
-        kinds = [e["event"] for e in store.read_jsonl(self.project.events)]
+        kinds = [e["event"] for e in store.all_events(self.project)]
         self.assertIn("ask", kinds)
         self.assertIn("ask_approved", kinds)
 

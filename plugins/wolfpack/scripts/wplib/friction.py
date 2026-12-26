@@ -26,7 +26,7 @@ SIGNALS = {  # paths are in the plugin folder
     "warn": ("a convention rule warned", "policy/default-policy.json"),
     "ask_approved": ("the user approved a rule that asked (a possible false alarm)", "policy/default-policy.json"),
     "weighed": ("the work cost more than planned; the lead weighed a bar", "skills/wolfpack/SKILL.md (Proportion), PROPORTION_AT and CHAIN_AT in scripts/wolfpack.py"),
-    "issue": ("a hook or the CLI reported an error", ".wolfpack/state/issues.jsonl, scripts/"),
+    "issue": ("a hook or the CLI reported an error", ".wolfpack/state/logs/issues.jsonl, scripts/"),
 }
 EVENTS = {"stall": "stall", "repeat": "repeat", "agent_block": "agent_block", "step_continued": "continued",
           "resume_fallback": "resume_fallback", "slice_await": "user_needed", "stop_gate": "stop_held",
@@ -57,7 +57,7 @@ def _example(kind, ev, task_of):
 
 def recent_events(project, since=None):
     """Events after the last `wp feedback reset` (by position: timestamps have whole seconds), on or after `since`."""
-    evs = list(store.read_jsonl(project.events))
+    evs = store.all_events(project)
     start = max((i for i, e in enumerate(evs) if e.get("event") == "feedback_reset"), default=-1) + 1
     return [e for e in evs[start:] if not (since and str(e.get("ts", "")) < since)]
 
@@ -82,7 +82,7 @@ def collect(project, since=None):
         if kind == "stop_held" and ev.get("decision") not in ("block", None):
             continue
         add(kind, _example(kind, ev, task_of))
-    for issue in store.read_jsonl(project.issues):
+    for issue in store.all_issues(project):
         if not since or str(issue.get("ts", "")) >= since:
             add("issue", issue.get("source", "?"))
     for sid, snap in sorted(store.load_ledger(project).get("slices", {}).items()):
@@ -144,13 +144,13 @@ def texts(project, kind, since=None):
 
 def last_reset(project):
     """When `wp feedback reset` ran last (a timestamp), or None. The report starts there; nothing is deleted."""
-    return max((e.get("ts", "") for e in store.read_jsonl(project.events) if e.get("event") == "feedback_reset"),
+    return max((e.get("ts", "") for e in store.all_events(project) if e.get("event") == "feedback_reset"),
                default=None)
 
 
 def new_signals(project):
     """Signals the events recorded since the last `wp feedback` report (all of them when there is none)."""
-    evs = list(store.read_jsonl(project.events))
+    evs = store.all_events(project)
     last = max((e.get("ts", "") for e in evs if e.get("event") == "feedback_report"), default="")
     return sum(1 for e in evs if EVENTS.get(e.get("event")) and e.get("ts", "") > last
                and not (e.get("event") == "stop_gate" and e.get("decision") not in ("block", None)))

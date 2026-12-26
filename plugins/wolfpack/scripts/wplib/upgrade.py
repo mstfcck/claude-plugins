@@ -30,7 +30,8 @@ def newer_note(project):
 
 def last_setup(ledger):
     """The version whose standard the project was last brought to (older projects: the one that last ran)."""
-    return ledger.get("setup_version") or ledger.get("plugin_version")
+    seen = [v for v in (ledger.get("setup_version"), ledger.get("setup_seen")) if v]
+    return max(seen, key=paths.version_key) if seen else ledger.get("plugin_version")
 
 
 def _read(path):

@@ -87,7 +87,7 @@ class RunsTest(HookBase):
         (self.project.state / "runs.jsonl").mkdir()  # appending fails
         lead = self.transcript("lead.jsonl", [assistant("a", usage(1, 1))])
         self.assertIsNone(hook.on_stop({"session_id": "s1", "transcript_path": lead}))
-        issues = (self.project.state / "issues.jsonl").read_text()
+        issues = self.project.issues.read_text()
         self.assertIn("runs", issues)
 
 

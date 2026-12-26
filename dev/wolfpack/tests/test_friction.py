@@ -30,7 +30,7 @@ class CollectTest(FrictionBase):
                 hook.on_pre_tool({"tool_name": "Bash", "tool_input": {"command": f"echo {n}"}, **builder})
         for _ in range(3):
             hook.on_pre_tool({"tool_name": "Bash", "tool_input": {"command": "make test"}, **builder})
-        kinds = [e["event"] for e in store.read_jsonl(self.project.events)]
+        kinds = [e["event"] for e in store.all_events(self.project)]
         self.assertEqual(kinds.count("over_budget"), 1)
         self.assertEqual(kinds.count("repeat"), 1)
         self.run_rec("S-001-1", 1)
@@ -113,7 +113,7 @@ class SinceTest(FrictionBase):
         self.assertNotIn("S-004-1", report)
         self.assertNotIn("sent the work back for a fix", report)
         self.assertTrue(any(e["event"] == "feedback_note" and e["text"] == "an old note"
-                            for e in store.read_jsonl(self.project.events)))  # nothing was deleted
+                            for e in store.all_events(self.project)))  # nothing was deleted
 
 
 class ReportTest(FrictionBase):

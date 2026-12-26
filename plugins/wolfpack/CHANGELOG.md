@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-26
+
+### Fixed
+
+- Wolfpack no longer leaves changed files in `.wolfpack/state/` after every session. What a session notes for itself now stays in `.wolfpack/state/logs/`, which git ignores, so switching branches is no longer blocked by it and branches collide less often. Existing projects need no action: the notes move over by themselves.
+- When Claude tries to throw away a file in `.wolfpack/state/` (for example `git restore .wolfpack/state/ledger.json`), Wolfpack no longer asks you. It stops the command and tells Claude to commit the file. For your own files it still asks.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
