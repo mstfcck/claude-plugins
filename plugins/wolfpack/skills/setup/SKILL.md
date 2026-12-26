@@ -10,7 +10,7 @@ Wolfpack state for this folder:
 
 The user asked for the setup, so do not ask again whether to add `.wolfpack/`. What they said with it: $ARGUMENTS
 
-`wp` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack.py"`. Read `${CLAUDE_PLUGIN_ROOT}/skills/wolfpack/SKILL.md` (you lead the team), then run `wp setup`. It only adds to `.wolfpack/`; the project's own files and structure stay as they are. If it refuses, tell the user why in plain words and stop.
+`wp` means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack.py"`. Read `${CLAUDE_PLUGIN_ROOT}/skills/wolfpack/SKILL.md` (you lead the team), then run `wp setup`. It only adds to `.wolfpack/`; the project's own files and structure stay as they are. If it refuses, tell the user why in plain words and stop. If it asks for `--convert`, ask the user, and run `wp setup --convert` after a yes.
 
 - **It created `.wolfpack/` in discover mode** (an empty folder): follow `${CLAUDE_PLUGIN_ROOT}/skills/wolfpack/playbooks/discover.md`.
 - **It created `.wolfpack/` in build mode** (an existing project): follow the Brownfield part of `${CLAUDE_PLUGIN_ROOT}/skills/wolfpack/playbooks/adapt.md`.

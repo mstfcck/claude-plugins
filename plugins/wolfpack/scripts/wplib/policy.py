@@ -511,12 +511,10 @@ def _in_temp(full):
     return any(full != r and _under(full, r) for r in temp_roots())
 
 
-def check_rm_outside(rule, ctx):
-    """`rm -r` outside the project. Follows `cd` in the same command; with `allow_temp`, temp folders are fine."""
-    if not ctx.project:
-        return None
-    root = Path(os.path.realpath(ctx.project.root))
-    temp_ok = rule.get("allow_temp") and not _in_temp(root)  # a project inside temp: its neighbours are work
+def _rm_targets(ctx):
+    """[(word, absolute path)] of each `rm -r` in the command, following `cd`. The path is None when it cannot be
+    told from the command alone (a variable, a substitution, an unknown `cd`)."""
+    out = []
     commands, _ = ctx.commands
     cwd = str(ctx.cwd)
     for cmd in commands:
@@ -534,16 +532,28 @@ def check_rm_outside(rule, ctx):
             continue
         for arg in (a for a in cmd.argv[1:] if not a.startswith("-")):
             path = _expand(arg)
-            if path is None:
-                return f"rm target {arg!r} cannot be resolved"
-            if cwd is None and not os.path.isabs(path):
-                return f"rm -r {arg} after a `cd` that cannot be resolved"
-            full = Path(os.path.realpath(os.path.join(cwd or "/", path)))
-            if temp_ok and _in_temp(full):
-                continue
-            if full == root or not _under(full, root):
-                return f"rm -r {arg}"
+            if path is None or cwd is None and not os.path.isabs(path):
+                out.append((arg, None))
+            else:
+                out.append((arg, Path(os.path.realpath(os.path.join(cwd or "/", path)))))
+    return out
+
+
+def check_rm_outside(rule, ctx):
+    """`rm -r` outside the project; with `allow_temp`, temp folders are fine."""
+    root = Path(os.path.realpath(ctx.project.root))
+    temp_ok = rule.get("allow_temp") and not _in_temp(root)  # a project inside temp: its neighbours are work
+    for arg, full in _rm_targets(ctx):
+        if full is None or temp_ok and _in_temp(full):
+            continue
+        if full == root or not _under(full, root):
+            return f"rm -r {arg}"
     return None
+
+
+def check_rm_unclear(rule, ctx):
+    """`rm -r` of a place the command does not show. Claude can write the path out, so nobody has to be asked."""
+    return next((f"rm -r {arg}" for arg, full in _rm_targets(ctx) if full is None), None)
 
 
 def shape(ctx):
@@ -614,6 +624,7 @@ CHECKS = {
     "git-branch": check_git_branch,
     "push-main": check_push_main,
     "rm-outside": check_rm_outside,
+    "rm-unclear": check_rm_unclear,
     "discard": check_discard,
     "discard-state": check_discard_state,
     "env-read": check_env_read,

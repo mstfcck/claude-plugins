@@ -222,7 +222,8 @@ class NextTest(NextBase):
         out = self.wp("next", "--redo")
         self.assertIn("S-001-1 · builder/code", out)
         self.assertFalse((self.project.wp / "reports" / "S-001-1.md").exists())
-        self.assertTrue((self.project.wp / "archive" / "reports" / "S-001-1-1.md").exists())
+        archived = self.project.wp / "archive" / "reports" / "S-001-1-1.md"
+        self.assertEqual(forms.check(archived.read_text(), ".wolfpack/archive/reports/S-001-1-1.md"), [])
         self.assertIn("D-001: Rounding: Down", (self.project.wp / "tasks" / "S-001-1.md").read_text())
 
     def test_no_acceptance_criteria_no_code_task(self):

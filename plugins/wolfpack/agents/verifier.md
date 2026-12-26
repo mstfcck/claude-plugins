@@ -1,6 +1,6 @@
 ---
 name: verifier
-description: Wolfpack projects only: reviews one slice through one lens (a discipline pack, or code) and writes .wolfpack/reviews/<slice>-<lens>.md with a verdict. Give it the slice and the lens.
+description: "Wolfpack projects only: reviews one slice through one lens (a discipline pack, or code) and writes .wolfpack/reviews/<slice>-<lens>.md with a verdict. Give it the slice and the lens."
 tools: Read, Grep, Glob, Bash, Write, Artifact, mcp__claude-artifacts__list_files, mcp__claude-artifacts__read_file
 model: sonnet
 effort: medium

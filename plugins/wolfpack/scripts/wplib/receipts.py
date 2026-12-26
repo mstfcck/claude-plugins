@@ -5,6 +5,7 @@ timeout, needs the user's device), WAIVED (the user accepted the gap, in their w
 Only CLEAR and WAIVED satisfy a check. Missing evidence never passes.
 """
 import hashlib
+import json
 import os
 import re
 import uuid
@@ -37,6 +38,24 @@ def _last_line(path):
     return lines[-1] if lines else None
 
 
+def _open_ends(path):
+    """The hashes of the lines that no later receipt names yet: one, or more after a merge of two branches."""
+    ends = {}
+    try:
+        lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    except OSError:
+        return []
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        for named in (record.get("prev"), *record.get("merges", [])):
+            ends.pop(named, None)
+        ends[_line_hash(line)] = True
+    return list(ends)
+
+
 def append(project, slice_id, check, verdict, fingerprint, plugin_version, **extra):
     if verdict not in VERDICTS:
         raise ValueError(f"unknown verdict {verdict}")
@@ -47,26 +66,29 @@ def append(project, slice_id, check, verdict, fingerprint, plugin_version, **ext
         record = {"run_id": hashlib.sha256(seed.encode()).hexdigest()[:12], "slice": slice_id, "check": check, "verdict": verdict,
                   "fingerprint": fingerprint, "plugin_version": plugin_version, "ts": store.now(),
                   "prev": _line_hash(last) if last else None, **extra}
+        others = [h for h in _open_ends(project.receipts) if h != record["prev"]]
+        if others:  # the first receipt after a merge closes the ends of both branches
+            record["merges"] = others
         store.append_jsonl(project.receipts, record)
     return record
 
 
 def verify_chain(project):
-    """Return (ok, problem). Lazily called: at ship and in status, never per tool call."""
+    """Return (ok, problem). Each receipt names an earlier line. Not always the one before it: after a merge the
+    receipts of two branches follow each other. Lazily called: at ship and in status, never per tool call."""
     try:
         lines = [l for l in project.receipts.read_text(encoding="utf-8").splitlines() if l.strip()]
     except OSError:
         return True, None
-    import json
-    prev = None
+    seen = {None}
     for i, line in enumerate(lines, 1):
         try:
             record = json.loads(line)
         except ValueError:
             return False, f"line {i} is not JSON"
-        if record.get("prev") != prev:
+        if not {record.get("prev"), *record.get("merges", [])} <= seen:
             return False, f"line {i}: chain broken (edited, removed or reordered receipt)"
-        prev = _line_hash(line)
+        seen.add(_line_hash(line))
     return True, None
 
 

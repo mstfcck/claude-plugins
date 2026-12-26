@@ -23,18 +23,39 @@ def version_key(version):
         return ()
 
 
-def find_project(start=None):
-    """The project root: CLAUDE_PROJECT_DIR, else the nearest parent with .wolfpack/,
-    else the nearest parent with .git, else the start directory."""
+def _has(folder):
+    return os.path.isdir(os.path.join(folder, WOLFPACK))
+
+
+def projects_below(folder):
+    """The Wolfpack projects directly in a folder: a session can start above its repositories."""
+    try:
+        return sorted(Path(e.path) for e in os.scandir(folder) if _has(e.path))
+    except OSError:
+        return []
+
+
+def find_project(start=None, places=()):
+    """The project root. A session's folder (CLAUDE_PROJECT_DIR) without .wolfpack/ can hold the project: then the
+    first of `places` (what a tool call names) or the start directory that is in one decides, else the only
+    project directly in that folder. Without CLAUDE_PROJECT_DIR: the nearest parent with .wolfpack/, else the only
+    project directly here, else the nearest parent with .git, else the start directory."""
     env = os.environ.get("CLAUDE_PROJECT_DIR")
-    if env:
-        return Path(env).resolve()
     here = Path(start or os.getcwd()).resolve()
-    for marker in (WOLFPACK, ".git"):
-        for parent in (here, *here.parents):
-            if (parent / marker).exists():
+    top = Path(env).resolve() if env else None
+    if top and _has(top):
+        return top
+    for place in (*places, here):
+        place = Path(os.path.realpath(os.path.join(here, place)))
+        for parent in (place, *place.parents):
+            if top and not parent.is_relative_to(top):
+                break
+            if _has(parent):
                 return parent
-    return here
+    below = projects_below(top or here)
+    if len(below) == 1:
+        return below[0]
+    return top or next((p for p in (here, *here.parents) if (p / ".git").exists()), here)
 
 
 def data_dir(explicit=None):

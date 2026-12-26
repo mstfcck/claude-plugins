@@ -1,6 +1,6 @@
 ---
 name: challenger
-description: Wolfpack projects only: before work starts, judges whether the idea in .wolfpack/brief.md can and should be built (feasibility, law, platform rules, cost, competitors). Writes .wolfpack/reviews/brief-product.md with a verdict. Give it the task path.
+description: "Wolfpack projects only: before work starts, judges whether the idea in .wolfpack/brief.md can and should be built (feasibility, law, platform rules, cost, competitors). Writes .wolfpack/reviews/brief-product.md with a verdict. Give it the task path."
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
 model: sonnet
 effort: medium

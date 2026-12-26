@@ -225,7 +225,7 @@ class PolicyTest(HookBase):
     def test_recursive_delete(self):
         self.assertEqual(self.bash("rm -rf ~/Documents/old"), "ask")
         self.assertEqual(self.bash("rm -r ../other"), "ask")
-        self.assertEqual(self.bash('rm -rf "$BUILD_DIR"'), "ask")
+        self.assertEqual(self.bash('rm -rf "$BUILD_DIR"'), "deny")
         self.assertEqual(self.bash(f"rm -rf {self.root}"), "ask")
         self.assertIsNone(self.bash("rm -rf node_modules dist"))
         self.assertIsNone(self.bash("rm ../file.txt"))

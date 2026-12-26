@@ -20,7 +20,25 @@ DIRS = ["slices", "decisions", "backlog", "tasks", "reports", "research", "revie
 def newer_state(project):
     """The schema of a `.wolfpack/` that a newer Wolfpack wrote, or None when this version can write it."""
     version = store.load_ledger(project).get("schema_version") if project.initialized else None
-    return version if isinstance(version, int) and version > store.SCHEMA_VERSION else None
+    return version if isinstance(version, int) and version > store.SCHEMA_VERSION and version != store.OLD_LINE else None
+
+
+OLD_NOTE = (".wolfpack/ comes from a private Wolfpack version before 0.1.0 (numbered up to 0.8.5). `wp setup --convert` "
+            "moves it to this version and keeps its content. Ask the user first.")
+
+
+def old_line(project):
+    return project.initialized and store.load_ledger(project).get("schema_version") == store.OLD_LINE
+
+
+def convert(project):
+    """Move a project of the old line here. Its records have the same shape; only the format number differs, and
+    its version numbers must not count as newer than this one."""
+    with store.ledger_tx(project) as ledger:
+        ledger["schema_version"] = 1
+        for key in ("newest_release", "version_noted", "setup_version", "setup_seen"):
+            ledger.pop(key, None)
+    return ["the state of the version line before 0.1.0 now has this line's format"]
 
 
 def newer_note(project):
@@ -83,6 +101,14 @@ def complete(kind, text, sealed=False):
     return (fm.join(fields, body, block_lists=()) if added else text), added, left
 
 
+def moved(text, rel):
+    """A file's text with its new place in the frontmatter's `path`."""
+    fields, body = fm.split(text)
+    if not fields.get("path") or fields["path"] == rel:
+        return text
+    return fm.join({**fields, "path": rel}, body, block_lists=())
+
+
 def plan(project):
     """({relative path: new text, or None for a folder}, [what is added], [what needs a judgement])."""
     writes, added, left = {}, [], []
@@ -111,6 +137,12 @@ def plan(project):
     if lines:
         writes[".gitignore"] = (have.rstrip("\n") + "\n" if have.strip() else "") + "\n".join(lines) + "\n"
         added.append(".gitignore: " + ", ".join(lines))
+    for path in sorted((project.wp / "archive" / "reports").glob("*.md")):  # copies made until 0.2.1
+        rel, text = f"archive/reports/{path.name}", _read(path) or ""
+        new = moved(text, f".wolfpack/{rel}")
+        if new != text:
+            writes[rel] = new
+            added.append(f"{rel}: its own path in the frontmatter")
     prof = profile.read(project)
     if prof:
         left += [f"profile.md: {e}" for e in profile.problems(prof)[0]]

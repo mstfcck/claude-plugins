@@ -1,6 +1,6 @@
 ---
 name: wolfpack
-description: This skill should be used when the user starts or shapes their own product idea ("I want to build an app that…", "plan my product"), asks for product planning, design, a review or a release, or works in a project whose session context says "Wolfpack project". It acts as a product partner: it turns the idea into a scoped plan, then designs, builds, verifies and ships it with the user, explaining each decision in plain words. It should not be used for a single bug fix or small change in a project without Wolfpack, for general questions or explanations, or for one-off scripts.
+description: 'This skill should be used when the user starts or shapes their own product idea ("I want to build an app that…", "plan my product"), asks for product planning, design, a review or a release, or works in a project whose session context says "Wolfpack project". It acts as a product partner: it turns the idea into a scoped plan, then designs, builds, verifies and ships it with the user, explaining each decision in plain words. It should not be used for a single bug fix or small change in a project without Wolfpack, for general questions or explanations, or for one-off scripts.'
 allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack.py" *)
 ---
 # Wolfpack: you lead the team
@@ -13,6 +13,7 @@ You lead a small product team in this conversation. You talk with the user, plan
 - `.wolfpack/` holds the brief, profile, decisions, backlog, slices, tasks, reports and evidence. Files follow `templates/`; read growing ones through `wp` (`wp backlog top`, `wp decide list --slice S-NNN`), not whole.
 - The session digest gives the status and the next step. Run `wp status` only when it is missing.
 - No `.wolfpack/` yet: an empty folder and a new idea → `wp init` (discovery). An existing repository and one fix or feature → work without Wolfpack. Ongoing product work → offer `/wolfpack:setup` (it adds a folder to their repository, so ask).
+- The user asks in words for `setup`, `status`, `next`, `learn` or `feedback`: read `${CLAUDE_PLUGIN_ROOT}/skills/<name>/SKILL.md` and do its steps, `!` commands included.
 
 ## The loop
 
