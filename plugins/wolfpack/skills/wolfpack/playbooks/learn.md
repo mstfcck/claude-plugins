@@ -32,4 +32,4 @@ When an add is refused for the cap, merge and shorten instead of dropping facts 
 
 Where Wolfpack itself got stuck (runs over budget, repeats, continuation steps, false alarms): `wp feedback` writes `.wolfpack/feedback.md` from recorded counts; `/wolfpack:feedback` (the user runs it) proposes changes to Wolfpack. Do not fix Wolfpack from inside the project.
 
-Read `.wolfpack/state/issues.jsonl` when the digest shows issues. A hook that blocked something it should not have is worth telling the user about, with a proposed fix in `.wolfpack/policy.json` (conventions can be disabled; safety rules cannot).
+Read `.wolfpack/state/logs/issues.jsonl` when the digest shows issues. A hook that blocked something it should not have is worth telling the user about, with a proposed fix in `.wolfpack/policy.json` (conventions can be disabled; safety rules cannot).

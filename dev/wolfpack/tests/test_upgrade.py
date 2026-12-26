@@ -44,13 +44,14 @@ class SetupBase(HookBase):
 
     def snapshot(self):
         return {str(p.relative_to(self.project.wp)): p.read_bytes() for p in sorted(self.project.wp.rglob("*"))
-                if p.is_file() and p.name not in (".lock", "events.jsonl", "ledger.json", "issues.jsonl")}
+                if p.is_file() and p.name not in (".lock", "events.jsonl", "ledger.json", "issues.jsonl", "session.json")}
 
     def older(self):
         """What a project from an older version can look like: no setup_version, a missing file, folder, field
         and section, and the user's own content."""
         self.setup_ok()
         self.ledger_set(setup_version=None, plugin_version="0.0.9")
+        self.project.session.unlink(missing_ok=True)  # older versions kept everything in ledger.json
         self.project.file("backlog.md").unlink()
         shutil.rmtree(self.project.wp / "notes")
         prof = self.project.file("profile.md")

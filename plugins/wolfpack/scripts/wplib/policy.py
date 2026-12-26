@@ -434,6 +434,27 @@ def check_discard(rule, ctx):
     return None
 
 
+def check_discard_state(rule, ctx):
+    """git commands that throw away Wolfpack's own records by path. In a conflict, --ours and --theirs are a
+    choice between two versions, so they pass."""
+    commands, _ = ctx.commands
+    for cmd in commands:
+        sub, args = shell.git_args(cmd.argv)
+        if sub == "restore":
+            hit = not ("--staged" in args or "-S" in args) or "--worktree" in args or "-W" in args
+        elif sub == "clean":
+            hit = "--force" in args or "f" in _short_flags(args)
+            hit = hit and not ("--dry-run" in args or "n" in _short_flags(args))
+        else:
+            hit = sub == "checkout"
+        if not hit or "--ours" in args or "--theirs" in args:
+            continue
+        for arg in args:
+            if not arg.startswith("-") and any(p in arg for p in rule.get("paths", [])):
+                return cmd.text[:120]
+    return None
+
+
 ENV_READERS = {"cat", "head", "tail", "less", "more", "source", ".", "grep", "egrep", "rg", "awk", "cut", "sort",
                "strings", "xxd", "od", "base64", "bat", "nl", "tac", "sed", "jq", "env", "cp", "scp", "curl"}
 _ENV_FILE = re.compile(r"(^|/)\.env(\.[A-Za-z0-9_-]+)?\*?$")
@@ -594,6 +615,7 @@ CHECKS = {
     "push-main": check_push_main,
     "rm-outside": check_rm_outside,
     "discard": check_discard,
+    "discard-state": check_discard_state,
     "env-read": check_env_read,
     "bash-regex": check_bash_regex,
     "raw-regex": check_raw_regex,

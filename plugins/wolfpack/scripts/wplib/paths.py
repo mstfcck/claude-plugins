@@ -58,7 +58,12 @@ class Project:
         self.ledger = self.state / "ledger.json"
         self.events = self.state / "events.jsonl"
         self.receipts = self.state / "receipts.jsonl"
-        self.issues = self.state / "issues.jsonl"
+        # What only this checkout's sessions need. git ignores state/logs/, so hooks never leave a changed
+        # committed file behind (it would stop `git switch` and collide in a merge).
+        self.session = self.logs / "session.json"
+        self.local_events = self.logs / "events.jsonl"
+        self.issues = self.logs / "issues.jsonl"
+        self.old_issues = self.state / "issues.jsonl"  # until 0.2.0
         self.lock = self.state / ".lock"
 
     @property

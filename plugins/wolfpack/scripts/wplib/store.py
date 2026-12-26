@@ -2,6 +2,7 @@
 import contextlib
 import copy
 import datetime
+import heapq
 import json
 import os
 import tempfile
@@ -28,6 +29,18 @@ DEFAULT_LEDGER = {
     "plugin_version": None,
     "created": None,
 }
+
+# Ledger fields of this checkout's sessions: load_ledger and save_ledger keep them in state/logs/session.json,
+# with the Stop gate's notes per slice ("gate"). ledger.json is committed, so it holds only the work itself.
+SESSION_KEYS = ("tainted", "handoff", "plugin_version", "newest_release", "version_noted", "context_noted",
+                "running", "owners", "builder_task", "setup_seen")
+
+# Events for the friction report: state/logs/events.jsonl. All others are the history of the work and are
+# committed (recovery rebuilds the ledger from them). Every event that a hook writes belongs here.
+LOCAL_EVENTS = frozenset((
+    "over_budget", "repeat", "warn", "ask", "ask_approved", "tainted", "stop_gate", "agent_block", "handoff",
+    "permission_prompt", "feedback_reset", "feedback_note", "feedback_proposal", "feedback_report",
+    "slice_commit"))  # slice_commit comes after the commit, so it cannot be part of it
 
 
 def now():
@@ -76,19 +89,50 @@ def locked(project):
                 fcntl.flock(fh, fcntl.LOCK_UN)
 
 
+def _read_json(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _split(ledger):
+    """(the committed part, the session part) of a ledger."""
+    work = {k: v for k, v in ledger.items() if k not in SESSION_KEYS}
+    session = {k: ledger[k] for k in SESSION_KEYS if k in ledger}
+    slices = work.get("slices") or {}
+    work["slices"] = {sid: {k: v for k, v in snap.items() if k != "gate"} for sid, snap in slices.items()}
+    session["gates"] = {sid: snap["gate"] for sid, snap in slices.items() if snap.get("gate")}
+    return work, session
+
+
 def load_ledger(project):
     """Read the ledger. A missing or unreadable ledger gives defaults (recovery rebuilds it)."""
-    try:
-        data = json.loads(project.ledger.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        data = {}
     ledger = copy.deepcopy(DEFAULT_LEDGER)
-    ledger.update(data)
+    ledger.update(_read_json(project.ledger) or {})
+    session = _read_json(project.session)
+    if session is None:  # a project from 0.2.0 or older has these fields in ledger.json
+        return ledger
+    ledger = _split(ledger)[0]
+    gates = session.pop("gates", None) or {}
+    for key in SESSION_KEYS:
+        if key in session or key in DEFAULT_LEDGER:
+            ledger[key] = session.get(key, DEFAULT_LEDGER.get(key))
+    for sid, gate in gates.items():
+        if sid in ledger["slices"]:
+            ledger["slices"][sid]["gate"] = gate
     return ledger
 
 
 def save_ledger(project, ledger):
-    atomic_write(project.ledger, json.dumps(ledger, indent=2, sort_keys=True) + "\n")
+    """Write each part only when it changed, so a session alone never touches the committed file."""
+    work, session = _split(json.loads(json.dumps(ledger)))
+    old = _read_json(project.ledger)
+    if old is None or _split({**DEFAULT_LEDGER, **old})[0] != work:
+        atomic_write(project.ledger, json.dumps(work, indent=2, sort_keys=True) + "\n")
+    if _read_json(project.session) != session:
+        atomic_write(project.session, json.dumps(session, indent=2, sort_keys=True) + "\n")
 
 
 @contextlib.contextmanager
@@ -123,9 +167,20 @@ def read_jsonl(path):
 
 
 def event(project, kind, **data):
-    append_jsonl(project.events, {"ts": now(), "event": kind, **data})
+    append_jsonl(project.local_events if kind in LOCAL_EVENTS else project.events,
+                 {"ts": now(), "event": kind, **data})
+
+
+def all_events(project):
+    """The committed and the local events, by time; each file keeps its own order."""
+    return list(heapq.merge(read_jsonl(project.events), read_jsonl(project.local_events),
+                            key=lambda e: str(e.get("ts", ""))))
 
 
 def issue(project, source, message, **data):
     """Harness self-report: a hook error, a false positive, a missing tool."""
     append_jsonl(project.issues, {"ts": now(), "source": source, "message": message, **data})
+
+
+def all_issues(project):
+    return [*read_jsonl(project.old_issues), *read_jsonl(project.issues)]
