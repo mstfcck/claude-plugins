@@ -22,7 +22,8 @@ if sys.version_info < (3, 11):  # before the wplib imports; keep this file reada
     if _event == "SessionStart":
         print(json.dumps({"systemMessage": _why, "hookSpecificOutput": {
             "hookEventName": _event, "additionalContext": _why}}))
-    elif _event == "PreToolUse" and (Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".") / ".wolfpack").is_dir():
+    elif _event == "PreToolUse" and any(d for p in (".wolfpack", "*/.wolfpack")
+                                        for d in Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").glob(p)):
         try:
             _tool = json.loads(sys.stdin.read() or "{}").get("tool_name")
         except ValueError:
@@ -34,7 +35,7 @@ if sys.version_info < (3, 11):  # before the wplib imports; keep this file reada
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wplib import fm, forms, gitfp, memory, paths, policy, profile, receipts, runs, store, upgrade  # noqa: E402
+from wplib import fm, forms, gitfp, memory, paths, policy, profile, receipts, runs, shell, store, upgrade  # noqa: E402
 
 DIGEST_CHARS = 1200
 # Spec §8: the rules the lead needs even when the router skill is not loaded. Mechanical: every session has them.
@@ -52,9 +53,20 @@ SUSPICIOUS = memory._SUSPICIOUS[:2]
 
 # --- shared ------------------------------------------------------------------------------
 
+def places_of(inp):
+    """The paths a tool call names: they tell which project it works in when the session started above several."""
+    tool_input = inp.get("tool_input") or {}
+    places = [tool_input.get("file_path"), tool_input.get("notebook_path")]
+    if inp.get("tool_name") == "Bash":
+        for cmd in shell.parse(tool_input.get("command", ""))[0]:
+            places += [w for w in (*cmd.argv, *(t for _, t in cmd.redirects)) if not w.startswith("-")]
+    return [os.path.expanduser(p) for p in places if p and "\0" not in p and len(p) < 1000]
+
+
 def current_project(inp):
-    root = os.environ.get("CLAUDE_PROJECT_DIR") or paths.find_project(inp.get("cwd"))
-    return paths.Project(Path(root).resolve())
+    top = os.environ.get("CLAUDE_PROJECT_DIR")
+    above = top and not os.path.isdir(os.path.join(top, paths.WOLFPACK))
+    return paths.Project(paths.find_project(inp.get("cwd"), places_of(inp) if above else ()))
 
 
 def option(name, default):
@@ -126,6 +138,8 @@ def update_note(project, before):
     project counts as set up, so the line comes once; otherwise it comes back until `/wolfpack:setup` ran."""
     if upgrade.newer_state(project):
         return upgrade.newer_note(project) + ". Tell the user; do not work on .wolfpack/ until then."
+    if upgrade.old_line(project):
+        return upgrade.OLD_NOTE + " Do not work on .wolfpack/ until then."
     mine = paths.plugin_version()
     if not before or paths.version_key(before) >= paths.version_key(mine):
         return None
@@ -147,6 +161,9 @@ def digest(project, source, update=None):
              f' (user memory: --data-dir "{paths.data_dir()}")']
     if update:
         lines.insert(1, update)
+    top = os.environ.get("CLAUDE_PROJECT_DIR")
+    if top and Path(top).resolve() != project.root:
+        lines.insert(1, f"Project folder: {project.root} (the session started above it). Work there.")
     if st.get("active_slice"):
         left = st.get("outstanding") or []
         lines.append(f"Active slice {st['active_slice']} \"{clip(st.get('active_title') or '', 60)}\" "
@@ -188,6 +205,11 @@ def digest(project, source, update=None):
 def on_session_start(inp):
     project = current_project(inp)
     if not project.initialized:
+        below = paths.projects_below(project.root)
+        if len(below) > 1:
+            return (f"Wolfpack projects in this folder: {', '.join(p.name for p in below)}. The session started above "
+                    "them, so Wolfpack guards a tool call only when its folder or a path in it is in one of them, and "
+                    "there is no status here. Tell the user: to work on one, start the session in its folder.")
         if not project.wp.exists() and project.root.is_dir() and cli().is_empty_project(project.root):
             return ("Wolfpack is installed. This folder is empty: if the user wants to build something new "
                     "here, the wolfpack skill starts product discovery.")
@@ -652,6 +674,8 @@ def version_note(project, inp):
     """Once per session: a newer Wolfpack is installed (a later session started with it), but this session still
     runs the old hooks and scripts. Only the user can reload them; a hook cannot run `/reload-plugins`."""
     mine, newest = paths.plugin_version(), store.load_ledger(project).get("newest_release")
+    if upgrade.old_line(project):  # its version numbers are higher, but it is older
+        return None
     if paths.version_key(newest) <= paths.version_key(mine):
         return None
     session = inp.get("session_id") or "unknown"

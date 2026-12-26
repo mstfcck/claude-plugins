@@ -7,6 +7,11 @@ Read this when the work runs in more than one session, or when code must follow 
 - Start the second slice with `wp slice start S-NNN --parallel`. Each slice needs a write scope (`wp slice new --write "<glob>"`), and the scopes must not overlap. If the running slice has none, add a `## Write scope` to its file and run `wp slice amend S-NNN --reason "…"` first.
 - Name the slice in every command for it: `wp next S-NNN`, `wp check S-NNN`, `wp slice done S-NNN`, `wp slice await "…" --id S-NNN`, `wp waive <check> --id S-NNN --reason "…"`. Without a name, a command acts on the active slice.
 
+## Sessions on branches of their own
+
+- Sessions that start from the same `main` would all make the same next S-, D- and B-number. Give each one a range before it creates anything: `wp ids 200` in the first, `wp ids 300` in the second. The range holds for that checkout only; `wp ids off` ends it. Choose hundreds that no open branch uses.
+- When a merge stops on `state/receipts.jsonl` or `state/events.jsonl`, keep the lines of both sides, one side after the other, unchanged. The receipt chain accepts that.
+
 ## Who owns a slice
 
 - The session that starts or resumes a slice owns it. Another session that runs a `wp` command for it gets a warning, and the Stop hook in that session does not wait for that slice's checks.

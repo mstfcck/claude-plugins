@@ -54,7 +54,11 @@ def write_index(path, kind, table):
     store.atomic_write(path, text)
 
 
-def _next(prefix, *places):
+IDS_STEP = 100
+
+
+def next_id(project, prefix, *places):
+    """The next free number, or the next one of the range that `wp ids` gave this checkout."""
     numbers = []
     for place in places:
         if place.is_dir():
@@ -62,7 +66,13 @@ def _next(prefix, *places):
                         for m in [re.match(rf"{prefix}-(\d+)\.md$", p.name)] if m]
         elif place.is_file():
             numbers += [int(n) for n in re.findall(rf"\b{prefix}-(\d+)\b", place.read_text(encoding="utf-8"))]
-    return f"{prefix}-{(max(numbers) + 1) if numbers else 1:03d}"
+    start = store.load_ledger(project).get("ids_from")
+    if start:
+        numbers = [n for n in numbers if start <= n < start + IDS_STEP]
+        if start + IDS_STEP - 1 in numbers:
+            raise Refused(f"the range {prefix}-{start} to {prefix}-{start + IDS_STEP - 1} is full: take another with "
+                          "`wp ids <start>`")
+    return f"{prefix}-{(max(numbers) + 1) if numbers else start or 1:03d}"
 
 
 def _today():
@@ -86,7 +96,7 @@ def decision_file(project, did):
 
 def add_decision(project, title, cls, decision, why, status="accepted", slice_id=None, alternatives=None,
                  cost=None, user_words=None, area="general", by="lead"):
-    did = _next("D", project.wp / "decisions", project.wp / "archive" / "decisions", project.file("decisions.md"))
+    did = next_id(project, "D", project.wp / "decisions", project.wp / "archive" / "decisions", project.file("decisions.md"))
     values = {"id": did, "title": title, "decision": decision, "why": why, "slice": slice_id or "none",
               "date": _today(), "alternatives": alternatives or "", "cost": cost or "",
               "user_words": f'"{user_words}"' if user_words else ""}
@@ -154,8 +164,8 @@ def _backlog_table(items):
 def add_backlog(project, priority, title, detail=None, slice_id=None, by="lead"):
     if priority not in PRIORITIES:
         raise Refused(f"priority must be one of {', '.join(PRIORITIES)}")
-    bid = _next("B", project.wp / "backlog", project.wp / "archive" / "backlog", project.file("backlog.md"),
-                *sorted((project.wp / "archive").glob("backlog-*.md")))
+    bid = next_id(project, "B", project.wp / "backlog", project.wp / "archive" / "backlog",
+                  project.file("backlog.md"), *sorted((project.wp / "archive").glob("backlog-*.md")))
     link = "-"
     if detail:
         text = forms.instantiate("backlog-item", {"id": bid, "title": title, "detail": detail,

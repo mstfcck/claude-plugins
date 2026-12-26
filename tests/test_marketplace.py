@@ -30,6 +30,24 @@ class MarketplaceTest(unittest.TestCase):
             with self.subTest(plugin=entry["name"]):
                 self.assertEqual(entry["source"], f"./plugins/{entry['name']}")
 
+    def test_the_frontmatter_is_valid_yaml(self):
+        """Each `key: value` line of a skill, agent or command: a plain value must not look like more YAML."""
+        for plugin in PLUGINS:
+            for path in [*plugin.glob("skills/*/SKILL.md"), *plugin.glob("agents/*.md"), *plugin.glob("commands/*.md")]:
+                head = path.read_text(encoding="utf-8").split("\n---", 1)[0].splitlines()[1:]
+                for line in head:
+                    m = re.match(r"[\w-]+: +(.+)$", line)
+                    if not m:
+                        continue
+                    value = m.group(1).strip()
+                    with self.subTest(file=str(path.relative_to(REPO)), line=line[:60]):
+                        if value[0] == '"':
+                            self.assertRegex(value, r'^"(?:[^"\\]|\\.)*"$')
+                        elif value[0] == "'":
+                            self.assertRegex(value, r"^'(?:[^']|'')*'$")
+                        elif value[0] not in "[{|>":
+                            self.assertNotRegex(value, r"^[&*!%@`#,?-]\s?|: |:$| #")
+
     def test_the_list_agrees_with_the_manifests(self):
         for entry in MARKET["plugins"]:
             with self.subTest(plugin=entry["name"]):

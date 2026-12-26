@@ -14,6 +14,7 @@ except ImportError:  # Windows: no lock; Claude Code runs hooks sequentially per
     fcntl = None
 
 SCHEMA_VERSION = 1  # raise it with an entry in MIGRATIONS (wolfpack.py) when the format of .wolfpack/ changes
+OLD_LINE = 2  # the format number of the private versions before 0.1.0 (up to 0.8.5): the next format here is 3
 
 DEFAULT_LEDGER = {
     "schema_version": SCHEMA_VERSION,
@@ -33,13 +34,14 @@ DEFAULT_LEDGER = {
 # Ledger fields of this checkout's sessions: load_ledger and save_ledger keep them in state/logs/session.json,
 # with the Stop gate's notes per slice ("gate"). ledger.json is committed, so it holds only the work itself.
 SESSION_KEYS = ("tainted", "handoff", "plugin_version", "newest_release", "version_noted", "context_noted",
-                "running", "owners", "builder_task", "setup_seen")
+                "running", "owners", "builder_task", "setup_seen", "ids_from")
 
 # Events for the friction report: state/logs/events.jsonl. All others are the history of the work and are
-# committed (recovery rebuilds the ledger from them). Every event that a hook writes belongs here.
+# committed (recovery rebuilds the ledger from them). Every event that a hook writes belongs here; what a person
+# wrote (feedback notes and proposals) does not, because a cloud session's clone is thrown away.
 LOCAL_EVENTS = frozenset((
     "over_budget", "repeat", "warn", "ask", "ask_approved", "tainted", "stop_gate", "agent_block", "handoff",
-    "permission_prompt", "feedback_reset", "feedback_note", "feedback_proposal", "feedback_report",
+    "permission_prompt", "feedback_report",
     "slice_commit"))  # slice_commit comes after the commit, so it cannot be part of it
 
 

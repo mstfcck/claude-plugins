@@ -2,6 +2,27 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- `wp ids 200` gives a session its own number range. Sessions that work at the same time on branches of their own no longer make the same slice, decision or backlog number.
+- `/wolfpack:setup` can take over a project from a private Wolfpack version before 0.1.0 (numbered up to 0.8.5). It asks you first and keeps the content. Before, Wolfpack asked for an update that did not exist.
+- `wp backlog close` takes several items at once.
+
+### Changed
+
+- Wolfpack no longer asks you when a command deletes a folder whose name is in a variable, such as `rm -rf $S/build`. It stops the command and tells Claude to write the full path. A delete outside the project or a temp folder still needs your yes.
+- You can ask for the setup, the status, the next step, the lessons or the feedback report in your own words. Claude now knows that it may run them without the slash command.
+
+### Fixed
+
+- The guards now also work when a session starts in the folder above the project, as cloud sessions with two repositories do. With several Wolfpack projects in that folder, Wolfpack says at the start what it can and cannot guard.
+- Your notes and the proposals in the feedback report are no longer lost in a new clone or a cloud session. Notes that only the report still has are kept too.
+- The receipt chain stays intact when you merge two branches that both added receipts. If your pull requests run Wolfpack's check, run `wolfpack.py init --ci` once to refresh its copy there.
+- `lint --all` no longer reports the old reports that Wolfpack itself moved to the archive. `/wolfpack:setup` corrects the ones that a project already has.
+- The descriptions of the agents and of the main skill are valid YAML now, so that other tools can read them.
+
 ## [0.2.1] - 2026-12-26
 
 ### Fixed

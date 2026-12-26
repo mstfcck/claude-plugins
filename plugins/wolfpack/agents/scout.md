@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Wolfpack projects only: answers one research question from primary sources with URL and date, or maps a repository. Writes .wolfpack/research/<topic>.md.
+description: "Wolfpack projects only: answers one research question from primary sources with URL and date, or maps a repository. Writes .wolfpack/research/<topic>.md."
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
 model: haiku
 effort: medium

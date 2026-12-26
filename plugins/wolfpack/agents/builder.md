@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Wolfpack projects only: does one task file from .wolfpack/tasks/ (design, architecture, tests, code or fix) and writes .wolfpack/reports/<task>.md. Give it only the task path.
+description: "Wolfpack projects only: does one task file from .wolfpack/tasks/ (design, architecture, tests, code or fix) and writes .wolfpack/reports/<task>.md. Give it only the task path."
 tools: Read, Grep, Glob, Bash, Edit, Write, NotebookEdit, Artifact, Skill, mcp__claude-artifacts__guide, mcp__claude-artifacts__create_from_type, mcp__claude-artifacts__publish_files, mcp__claude-artifacts__list_files, mcp__claude-artifacts__read_file, mcp__claude-artifacts__emulator_caller_answers, mcp__claude-artifacts__emulator_type_files, mcp__claude-artifacts__emulator_files
 model: sonnet
 effort: medium

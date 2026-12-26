@@ -3,12 +3,13 @@
 No model runs here. The report names rule ids, step kinds, task and slice ids, never code or commands,
 so the user can read it and send it to the Wolfpack maintainers.
 """
+import heapq
 import re
 import statistics
 from collections import Counter
 from datetime import datetime
 
-from . import forms, runs, store
+from . import fm, forms, runs, store
 
 # kind: (what it means, where in Wolfpack to look)
 SIGNALS = {  # paths are in the plugin folder
@@ -56,10 +57,15 @@ def _example(kind, ev, task_of):
 
 
 def recent_events(project, since=None):
-    """Events after the last `wp feedback reset` (by position: timestamps have whole seconds), on or after `since`."""
-    evs = store.all_events(project)
-    start = max((i for i, e in enumerate(evs) if e.get("event") == "feedback_reset"), default=-1) + 1
-    return [e for e in evs[start:] if not (since and str(e.get("ts", "")) < since)]
+    """Events after the last `wp feedback reset`, on or after `since`. The reset is in both event files: its place
+    decides within a file (timestamps have whole seconds), its time where the other file has none."""
+    start = max(filter(None, (since, last_reset(project))), default="")
+    parts = []
+    for path in (project.events, project.local_events):
+        evs = list(store.read_jsonl(path))
+        cut = max((i for i, e in enumerate(evs) if e.get("event") == "feedback_reset"), default=-1) + 1
+        parts.append([e for e in evs[cut:] if str(e.get("ts", "")) >= start])
+    return list(heapq.merge(*parts, key=lambda e: str(e.get("ts", ""))))
 
 
 def collect(project, since=None):
@@ -139,7 +145,29 @@ def _source(rec, slices):
 
 
 def texts(project, kind, since=None):
-    return [ev.get("text", "") for ev in recent_events(project, since) if ev.get("event") == kind]
+    found = [ev.get("text", "") for ev in recent_events(project, since) if ev.get("event") == kind]
+    return list(dict.fromkeys(found))
+
+
+def reset(project):
+    """Mark the start of the next report in both event files."""
+    store.event(project, "feedback_reset")
+    store.append_jsonl(project.local_events, {"ts": store.now(), "event": "feedback_reset"})
+
+
+def keep_notes(project):
+    """Commit the notes and proposals that only the local events or feedback.md have: 0.2.1 kept them in a file
+    that git ignores, so a new clone has them in the report alone, and the next report would drop them."""
+    try:
+        report = fm.split((project.wp / "feedback.md").read_text(encoding="utf-8"))[1]
+    except OSError:
+        report = ""
+    for title, kind in (("Your notes", "feedback_note"), ("Proposals", "feedback_proposal")):
+        have = {e.get("text") for e in store.read_jsonl(project.events) if e.get("event") == kind}
+        shown = [l[2:].strip() for l in (forms.section(report, title) or "").splitlines() if l.startswith("- ")]
+        for text in dict.fromkeys([*shown, *texts(project, kind)]):
+            if text and text not in have:
+                store.event(project, kind, text=text)
 
 
 def last_reset(project):

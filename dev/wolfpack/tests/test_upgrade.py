@@ -148,11 +148,14 @@ class UpdateNoteTest(SetupBase):
         self.assertNotIn("updated here", self.start())
 
 
+NEWER = max(store.SCHEMA_VERSION, store.OLD_LINE) + 1
+
+
 class NewerStateTest(SetupBase):
     def setUp(self):
         super().setUp()
         self.setup_ok()
-        self.ledger_set(schema_version=store.SCHEMA_VERSION + 1)
+        self.ledger_set(schema_version=NEWER)
 
     def test_nothing_writes_state_of_a_newer_format(self):
         before = self.project.ledger.read_text()
@@ -168,7 +171,7 @@ class NewerStateTest(SetupBase):
         self.assertIn("Update the plugin", out)
         self.assertEqual(json.loads(self.run_wp("status", "--json")[1])["mode"], "build")
         self.assertIn("Update the plugin", self.start())
-        self.assertEqual(self.ledger_get("schema_version"), store.SCHEMA_VERSION + 1)
+        self.assertEqual(self.ledger_get("schema_version"), NEWER)
 
 
 if __name__ == "__main__":

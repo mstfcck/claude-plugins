@@ -15,6 +15,7 @@
   waive     record the user's waiver of a check, in their words
   decide    record a decision | list | show | set   (index decisions.md + decisions/D-NNN.md)
   backlog   add | close | top | show              (index backlog.md + backlog/B-NNN.md)
+  ids       the number range of this checkout, for sessions on parallel branches
   lint      check files against their templates
   memory    add | replace | remove | show   (--scope project|user)
   concept   add | remove | list            (concepts already explained to the user)
@@ -101,11 +102,6 @@ def set_status(project, sid, status, note=None):
     fields, body, path = read_slice(project, sid)
     fields["status"] = status
     write_slice(path, fields, forms.add_log(body, f"{today()} script: {note or status}."))
-
-
-def next_id(directory, prefix, pattern):
-    numbers = [int(m.group(1)) for p in directory.glob("*") for m in [re.match(pattern, p.name)] if m]
-    return f"{prefix}{(max(numbers) + 1) if numbers else 1:03d}"
 
 
 def slice_checks(fields, body=""):
@@ -220,11 +216,16 @@ def cmd_setup(args):
     if not project.initialized:
         return cmd_init(argparse.Namespace(project=args.project, mode="auto", ci=False))
     before, mine = upgrade.last_setup(store.load_ledger(project)), paths.plugin_version()
-    fixed = migrate(project)
+    if upgrade.old_line(project) and not args.convert:
+        raise Refused(upgrade.OLD_NOTE)
+    fixed = upgrade.convert(project) if upgrade.old_line(project) else []
+    fixed += migrate(project)
     writes, added, left = upgrade.plan(project)
     upgrade.apply(project, writes)
     with store.ledger_tx(project) as ledger:
         ledger["setup_version"] = mine
+    if project.root not in (Path.cwd().resolve(), *Path.cwd().resolve().parents):
+        say(f"project: {project.root}")
     if fixed or added or before != mine:
         store.event(project, "setup", before=before, version=mine, added=added)
     say(f"Wolfpack {before or 'unknown'} -> {mine}" if before != mine else f"Wolfpack {mine}",
@@ -431,7 +432,7 @@ def cmd_slice_new(args):
         if profile.depth(project, d) == "full" and not any(c.get("lens") == d for c in checks):
             checks.append({"name": f"lens:{d}", "lens": d})
             added.append(f"lens:{d}")
-    sid = next_id(project.slices, "S-", r"S-(\d+)\.md$")
+    sid = records.next_id(project, "S", project.slices)
     if "ui" in touches and not any("artifact" in c for c in checks):
         checks.insert(0, fm.parse_check(f"artifact:{tasks.artifact_path(sid)}"))
         added.append(f"artifact:{tasks.artifact_path(sid)}")
@@ -1222,7 +1223,8 @@ def builder_step(project, sid, i, steps, snap, redo, cont=False):
         save_steps(project, sid, steps)
     if redo and step["status"] in ("needs-user", "blocked") and report.exists():
         n = len(list((project.wp / "archive" / "reports").glob(f"{tid}-*.md"))) + 1
-        store.atomic_write(project.wp / "archive" / "reports" / f"{tid}-{n}.md", report.read_text(encoding="utf-8"))
+        store.atomic_write(project.wp / "archive" / "reports" / f"{tid}-{n}.md", upgrade.moved(
+            report.read_text(encoding="utf-8"), f".wolfpack/archive/reports/{tid}-{n}.md"))
         report.unlink()
         agent = runs.agent_of(project, tid)
         if agent:  # the same builder goes on with the answer; a new one only if it is gone
@@ -1655,8 +1657,13 @@ def cmd_backlog(args):
             if warning:
                 say(f"note: {warning}")
         elif args.action == "close":
-            records.close_backlog(project, args.id, args.status, note=args.note or "")
-            say(f"{args.id} closed as {args.status}; moved to .wolfpack/archive/")
+            ids = list(dict.fromkeys(args.ids))
+            unknown = [i for i in ids if i not in {r["id"] for r in records.backlog_rows(project)}]
+            if unknown:
+                raise Refused(f"no open backlog item {', '.join(unknown)}; nothing was closed")
+            for bid in ids:
+                records.close_backlog(project, bid, args.status, note=args.note or "")
+            say(f"{', '.join(ids)} closed as {args.status}; moved to .wolfpack/archive/")
         elif args.action == "top":
             items = records.top_backlog(project, args.n)
             for i in items:
@@ -1675,6 +1682,23 @@ def cmd_backlog(args):
                 raise Refused(f"no backlog item {args.id}")
     except records.Refused as exc:
         raise Refused(str(exc))
+    return 0
+
+
+def cmd_ids(args):
+    """Sessions that work at the same time each take a range, so their branches do not make the same number."""
+    project = project_of(args)
+    need_init(project)
+    step = records.IDS_STEP
+    if args.start and args.start != "off" and (not args.start.isdigit() or int(args.start) < step
+                                               or int(args.start) % step):
+        raise Refused(f"the range starts at {step}, {2 * step}, {3 * step}, …; or `off`")
+    if args.start:
+        with store.ledger_tx(project) as ledger:
+            ledger["ids_from"] = None if args.start == "off" else int(args.start)
+    start = store.load_ledger(project).get("ids_from")
+    say(f"new slices, decisions and backlog items of this checkout get the numbers {start} to {start + step - 1}"
+        if start else "no range: new numbers count on from the highest one")
     return 0
 
 
@@ -1987,8 +2011,8 @@ def recover(project):
 
 def migrate(project):
     """Recover from a crash and bring the ledger to the current schema. Returns what was fixed.
-    State that a newer Wolfpack wrote stays as it is."""
-    if upgrade.newer_state(project):
+    State that a newer Wolfpack or the old version line wrote stays as it is."""
+    if upgrade.newer_state(project) or upgrade.old_line(project):
         return []
     project.state.mkdir(parents=True, exist_ok=True)
     fixed = recover(project) if project.ledger.exists() or project.events.exists() else []
@@ -2056,7 +2080,7 @@ def cmd_feedback(args):
     need_init(project)
     text = " ".join(" ".join(args.text).split())
     if args.action == "reset":  # a marker: the report starts here; the event files keep everything
-        store.event(project, "feedback_reset")
+        friction.reset(project)
         store.atomic_write(project.wp / "feedback.md", friction.render(project, args.since, today()))
         say("feedback reset: the next report counts from now (nothing was deleted)")
         return 0
@@ -2066,6 +2090,7 @@ def cmd_feedback(args):
         if len(text) > NOTE_MAX:
             say(f"note: the text has {len(text)} characters; only the first {NOTE_MAX} are kept")
         store.event(project, "feedback_note" if args.action == "add" else "feedback_proposal", text=text[:NOTE_MAX])
+    friction.keep_notes(project)
     report = friction.render(project, args.since, today())
     store.atomic_write(project.wp / "feedback.md", report)
     if args.action == "report":
@@ -2095,7 +2120,14 @@ def parser():
     p.add_argument("--ci", action="store_true", help="add a pull-request workflow (.github/workflows/wolfpack.yml)")
     p.set_defaults(func=cmd_init)
 
-    sub.add_parser("setup").set_defaults(func=cmd_setup)
+    p = sub.add_parser("setup")
+    p.add_argument("--convert", action="store_true",
+                   help="the user agreed to move state of the version line before 0.1.0 to this one")
+    p.set_defaults(func=cmd_setup)
+
+    p = sub.add_parser("ids", help="the number range of this checkout, for sessions that work at the same time")
+    p.add_argument("start", nargs="?", help="100, 200, …; `off`: count on from the highest number")
+    p.set_defaults(func=cmd_ids)
 
     p = sub.add_parser("ci")
     p.add_argument("--timeout", type=int, default=1800)
@@ -2238,7 +2270,7 @@ def parser():
     p.add_argument("--slice")
     p.set_defaults(func=cmd_backlog)
     p = bl.add_parser("close")
-    p.add_argument("id")
+    p.add_argument("ids", nargs="+", metavar="B-NNN")
     p.add_argument("--status", required=True, choices=["done", "wont-do"])
     p.add_argument("--note")
     p.set_defaults(func=cmd_backlog)
@@ -2319,8 +2351,10 @@ def main(argv=None):
     try:
         if args.command not in READ_ONLY and upgrade.newer_state(project_of(args)):
             raise Refused(upgrade.newer_note(project_of(args)) + "; nothing was changed")
+        if args.command not in {*READ_ONLY, "setup"} and upgrade.old_line(project_of(args)):
+            raise Refused(upgrade.OLD_NOTE)
         return args.func(args)
-    except Refused as exc:
+    except (Refused, records.Refused) as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 1
     except OSError as exc:  # a read-only or missing .wolfpack/ (some sandboxes): one line, not a traceback
