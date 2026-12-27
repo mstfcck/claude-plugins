@@ -25,7 +25,8 @@ DEFAULT_LEDGER = {
     "slices": {},                 # id -> {checks, checks_hash, verify_rounds, failures, started}
     "budget": {"max_verify_rounds": 3},
     "open_questions": [],         # [{slice, question, ts}]
-    "tainted": False,             # session flag, reset at SessionStart
+    "tainted": False,             # session flag, reset at SessionStart: web content was read
+    "suspicious": False,          # the same: some of it addressed an AI assistant
     "handoff": None,              # PreCompact snapshot
     "plugin_version": None,
     "created": None,
@@ -33,8 +34,8 @@ DEFAULT_LEDGER = {
 
 # Ledger fields of this checkout's sessions: load_ledger and save_ledger keep them in state/logs/session.json,
 # with the Stop gate's notes per slice ("gate"). ledger.json is committed, so it holds only the work itself.
-SESSION_KEYS = ("tainted", "handoff", "plugin_version", "newest_release", "version_noted", "context_noted",
-                "running", "owners", "builder_task", "setup_seen", "ids_from")
+SESSION_KEYS = ("tainted", "suspicious", "handoff", "plugin_version", "newest_release", "version_noted",
+                "context_noted", "running", "owners", "builder_task", "setup_seen", "ids_from")
 
 # Events for the friction report: state/logs/events.jsonl. All others are the history of the work and are
 # committed (recovery rebuilds the ledger from them). Every event that a hook writes belongs here; what a person

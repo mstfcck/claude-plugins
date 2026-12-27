@@ -12,7 +12,7 @@ Every project in a git repository. `light` is the default. Raise it to `full` wh
 2. Each commit message is `type(scope)!: summary` in the imperative, and the body says why when the summary alone does not.
 3. One logical change per commit: tests with the code they prove; a rename or reformat in its own commit, never mixed with behaviour.
 4. Nothing generated, local or secret is staged: build output, dependencies, `.env`, logs, editor files are in `.gitignore` before the first commit that could include them.
-5. Pushed history is never rewritten: no amend, rebase or force-push on a branch someone else has, and never on main. The hook asks for force-push and for a push to main; say why before it does.
+5. Pushed history is never rewritten: no amend, rebase or force-push on a branch someone else has, and never on main. The hook stops a force-push unless the branch's work is already in main; with `merge: user` it asks before a push to main.
 
 ## Full: pick the conventions and the flow
 

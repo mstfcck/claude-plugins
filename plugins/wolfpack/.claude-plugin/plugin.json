@@ -1,6 +1,6 @@
 {
   "name": "wolfpack",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A product-engineering team: the main thread leads, agents research, challenge, build and verify. Takes an idea or an existing repo to shipped software across product, design, accessibility, security, privacy and more, with evidence for every check.",
   "author": {
     "name": "mstfcck"
@@ -31,7 +31,7 @@
     "merge": {
       "type": "string",
       "title": "Who merges",
-      "description": "auto (default): Wolfpack merges when every check is clear and pushes to main without asking (a force-push still asks, and so does anything after reading untrusted content). user: Wolfpack prepares the pull request and you merge, and a push to main asks first.",
+      "description": "auto (default): Wolfpack merges when every check is clear and pushes to main without asking. It still asks when the change touches the files that decide what CI checks, or when a web page in the session tried to give Claude instructions. user: Wolfpack prepares the pull request and you merge, and a push to main asks first.",
       "options": [
         "user",
         "auto"

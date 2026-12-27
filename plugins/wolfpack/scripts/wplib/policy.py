@@ -52,6 +52,11 @@ class Context:
         return bool(self.ledger.get("tainted"))
 
     @property
+    def suspicious(self):
+        """Web content in this session held text that addresses an AI assistant."""
+        return bool(self.ledger.get("suspicious"))
+
+    @property
     def command(self):
         return self.input.get("command", "") if self.tool == "Bash" else ""
 
@@ -153,11 +158,14 @@ def match_glob(rel, pattern):
 
 
 def _git(ctx, *args):
+    return _git_in(ctx.cwd, *args)
+
+
+def _git_in(folder, *args):
     try:
-        run = subprocess.run([gitfp.GIT, *args], cwd=ctx.cwd, capture_output=True, text=True, timeout=5)
+        return subprocess.run([gitfp.GIT, *args], cwd=folder, capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None
-    return run
 
 
 def git_ignored(ctx, path):
@@ -409,11 +417,34 @@ def _short_flags(args):
     return "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
 
 
-def check_discard(rule, ctx):
-    """git commands that throw away uncommitted work, which no commit can bring back."""
-    commands, _ = ctx.commands
-    for cmd in commands:
+def _git_calls(ctx):
+    """(command, subcommand, arguments, folder) of each git call, following `cd` and `git -C`. The folder is None
+    when the command does not show it."""
+    cwd = str(ctx.cwd)
+    for cmd in ctx.commands[0]:
+        if cmd.argv[:1] == ["cd"]:
+            target = _expand(cmd.argv[1]) if len(cmd.argv) > 1 else os.path.expanduser("~")
+            cwd = None if target is None or cwd is None or target == "-" else os.path.join(cwd, target)
+            continue
         sub, args = shell.git_args(cmd.argv)
+        if sub is None:
+            continue
+        where = cwd
+        head = cmd.argv[1:len(cmd.argv) - len(args) - 1]
+        for i, arg in enumerate(head):
+            if arg.startswith(("--git-dir", "--work-tree")):
+                where = None
+            elif arg == "-C" and i + 1 < len(head):
+                folder = _expand(head[i + 1])
+                where = None if folder is None or where is None else os.path.join(where, folder)
+        yield cmd, sub, args, where
+
+
+def check_discard(rule, ctx):
+    """git commands that throw away uncommitted work, which no commit can bring back. When git says that there
+    is no such work, nothing can be lost and the command passes."""
+    popped = False
+    for cmd, sub, args, where in _git_calls(ctx):
         hit = False
         if sub == "reset":
             hit = "--hard" in args
@@ -427,10 +458,103 @@ def check_discard(rule, ctx):
             hit = not dry and ("--force" in args or "f" in _short_flags(args))
         elif sub == "stash":
             hit = args[:1] in (["drop"], ["clear"])
+            popped = popped or args[:1] in (["pop"], ["apply"])  # the tree is not what git shows now
         elif sub == "switch":
             hit = any(a in ("--discard-changes", "-f", "--force") for a in args)
-        if hit:
+        if "--ours" in args or "--theirs" in args:  # a choice between the two sides of a conflict
+            hit = False
+        if hit and (popped or not _nothing_to_lose(sub, args, where)):
             return cmd.text[:120]
+    return None
+
+
+def _nothing_to_lose(sub, args, where):
+    """True when git confirms that this command removes no uncommitted work."""
+    if where is None:
+        return False
+    if sub in ("clean", "stash"):
+        run = _git_in(where, "clean", "-n", *args) if sub == "clean" else _git_in(where, "stash", "list")
+        return run is not None and run.returncode == 0 and not run.stdout.strip()
+    named = [a for a in args if not a.startswith("-")]
+    source = any(a.startswith(("-s", "--source")) for a in args)
+    scope = []
+    if sub == "reset":
+        keeps_untracked = named in ([], ["HEAD"])
+    elif sub == "restore":
+        keeps_untracked, scope = not source, [] if source else named
+    elif sub == "checkout" and not ("-f" in args or "--force" in args):
+        before = args[:args.index("--")] if "--" in args else []
+        scope = args[args.index("--") + 1:] if "--" in args else ["."]
+        keeps_untracked = not before and (named == ["."] or "--" in args)
+    else:
+        keeps_untracked = False  # another commit's files can replace untracked ones
+    run = _git_in(where, "--no-optional-locks", "status", "--porcelain", *(["--", *scope] if scope else []))
+    if run is None or run.returncode != 0:
+        return False
+    return not [line for line in run.stdout.splitlines() if not (keeps_untracked and line.startswith("??"))]
+
+
+def check_force_push(rule, ctx, policy):
+    """A force-push, unless it cannot lose work: `--force-with-lease` to a named branch other than main, whose
+    commits on the remote are already part of main (its pull request was merged, also as a squash)."""
+    fetched = False
+    for _, sub, args, where in _git_calls(ctx):
+        fetched = fetched or sub in ("fetch", "pull", "remote")
+        if sub != "push":
+            continue
+        lease = [a for a in args if a.startswith("--force-with-lease")]
+        named = [a for a in args if not a.startswith("-")]
+        plain = "--force" in args or "f" in _short_flags(args) or any(a.startswith("+") for a in named)
+        if not lease and not plain:
+            continue
+        problem = _force_push_problem(plain, lease, named, fetched, where, policy.get("main_branches", ["main"]))
+        if problem:
+            return problem
+    return None
+
+
+def _force_push_problem(plain, lease, named, fetched, where, mains):
+    if plain:
+        return "plain force overwrites also what you have not seen"
+    if len(named) < 2 or where is None:
+        return "the command does not name the remote and the branch"
+    if fetched:  # the lease compares with the last fetch, so a fetch in the same command makes it worthless
+        return "run the fetch as its own command first"
+    remote, *specs = named
+    for spec in specs:
+        branch = spec.split(":")[-1].removeprefix("refs/heads/")
+        if branch in mains or branch == "HEAD":
+            return f"the target is {branch}"
+        if any(a.startswith("--force-with-lease=") and a != f"--force-with-lease={branch}" for a in lease):
+            return "use the plain form of --force-with-lease"
+        tip = f"refs/remotes/{remote}/{branch}"
+        if not any(_contained(where, tip, f"refs/remotes/{remote}/{main}") for main in mains):
+            return f"{remote}/{branch} is not fetched, or has work that is not in main"
+    return None
+
+
+def _contained(where, tip, main):
+    """True when a merge of `tip` into `main` would change nothing."""
+    tree = _git_in(where, "rev-parse", "--verify", "-q", f"{main}^{{tree}}")
+    if tree is None or tree.returncode != 0:
+        return False
+    merged = _git_in(where, "merge-tree", "--write-tree", main, tip)
+    return merged is not None and merged.returncode == 0 and merged.stdout.split() == tree.stdout.split()
+
+
+def check_ci_merge(rule, ctx, policy):
+    """A merge or a push to main that brings a change to the files that decide CI."""
+    folder = str(ctx.cwd)
+    if not re.search(r"^mcp__.*merge_pull_request$", ctx.tool):
+        merges = [c for c in ctx.commands[0] if re.search(r"^(gh pr|glab mr) merge\b", c.text)]
+        if not merges and not check_push_main(rule, ctx, policy):
+            return None
+        folder = next((w for _, _, _, w in _git_calls(ctx) if w), folder)
+    for main in policy.get("main_branches", ["main"]):
+        run = _git_in(folder, "diff", "--name-only", f"refs/remotes/origin/{main}...HEAD")
+        if run is not None and run.returncode == 0:
+            return next((f for f in run.stdout.splitlines()
+                         if any(match_glob(f, p) for p in rule.get("paths", []))), None)
     return None
 
 
@@ -455,20 +579,26 @@ def check_discard_state(rule, ctx):
     return None
 
 
-ENV_READERS = {"cat", "head", "tail", "less", "more", "source", ".", "grep", "egrep", "rg", "awk", "cut", "sort",
+ENV_READERS = {"cat", "head", "tail", "less", "more", "grep", "egrep", "rg", "awk", "cut", "sort",
                "strings", "xxd", "od", "base64", "bat", "nl", "tac", "sed", "jq", "env", "cp", "scp", "curl"}
 _ENV_FILE = re.compile(r"(^|/)\.env(\.[A-Za-z0-9_-]+)?\*?$")
 _ENV_SAFE = re.compile(r"\.(example|sample|template|dist|defaults)$")
 
 
 def check_env_read(rule, ctx):
-    """A shell command reads a .env file: Read deny rules do not see `cat .env` or `source .env`."""
+    """A shell command prints or sends a .env file: Read deny rules do not see `cat .env`. What prints no value
+    passes: `source .env`, `cut -d= -f1 .env` (the names), `grep -q`, and a copy to another .env file."""
     commands, _ = ctx.commands
     for cmd in commands:
         if not cmd.argv or cmd.argv[0] not in ENV_READERS:
             continue
         if cmd.argv[0] == "sed" and any(a.startswith("-i") for a in cmd.argv):
             continue  # an edit, not a read; the secrets rule covers what it writes
+        flags = [a for a in cmd.argv[1:] if a.startswith("-")]
+        if cmd.argv[0] == "cut" and flags == ["-d=", "-f1"] or cmd.argv[0] in ("grep", "egrep") and "-q" in flags:
+            continue
+        if cmd.argv[0] == "cp" and _ENV_FILE.search(cmd.argv[-1]):
+            continue
         targets = [a.split("=", 1)[1] if a.startswith("-") else a for a in cmd.argv[1:]
                    if not a.startswith("-") or "=" in a]
         targets += [t for op, t in cmd.redirects if op == "<"]
@@ -589,6 +719,19 @@ def _place(word, root, cwd):
     return "/" + (full.parts[1] if len(full.parts) > 1 else "") + "/…"
 
 
+_LOCAL_URL = re.compile(r"^(https?://)?(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?]|$)")
+_OTHER_HOST = re.compile(r"://|^[\w-]+(\.[\w-]+)+(:\d+)?(/|$)")
+
+
+def _only_local(argv):
+    """The request goes to this machine: a local URL, and nothing that could be another host, proxy or config."""
+    if any(a.startswith(("-x", "--proxy", "--preproxy", "-K", "--config", "--connect-to", "--resolve", "-L", "--location"))
+           for a in argv):
+        return False
+    rest = [a for a in argv[1:] if not _LOCAL_URL.search(a)]
+    return len(rest) < len(argv) - 1 and not any(_OTHER_HOST.search(a) for a in rest)
+
+
 def check_bash_regex(rule, ctx):
     for pattern in rule.get("tools", []):
         if re.search(pattern, ctx.tool):
@@ -596,6 +739,8 @@ def check_bash_regex(rule, ctx):
     commands, _ = ctx.commands
     for cmd in commands:
         text = cmd.text
+        if rule.get("allow_local") and _only_local(cmd.argv):
+            continue
         for pattern in rule.get("patterns", []):
             if re.search(pattern, text):
                 return text[:120]
@@ -625,20 +770,22 @@ CHECKS = {
     "push-main": check_push_main,
     "rm-outside": check_rm_outside,
     "rm-unclear": check_rm_unclear,
+    "force-push": check_force_push,
+    "ci-merge": check_ci_merge,
     "discard": check_discard,
     "discard-state": check_discard_state,
     "env-read": check_env_read,
     "bash-regex": check_bash_regex,
     "raw-regex": check_raw_regex,
 }
-NEEDS_POLICY = {"secrets", "git-commit", "git-branch", "push-main"}
+NEEDS_POLICY = {"secrets", "git-commit", "git-branch", "push-main", "force-push", "ci-merge"}
 
 
 def resolve(rule, ctx):
     """The rule's decision for this context, or None when it does not apply."""
     decision = rule.get("decision", "deny")
     if decision == "ask-unless-merge-auto":
-        return "ask" if ctx.merge != "auto" or ctx.tainted else None
+        return "ask" if ctx.merge != "auto" or ctx.suspicious else None
     if decision == "ask-when-tainted":
         return "ask" if ctx.tainted else None
     return decision
