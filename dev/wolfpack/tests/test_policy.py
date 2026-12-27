@@ -288,6 +288,17 @@ class AskRulesTest(HookBase):
         found = friction.collect(self.project)["ask_approved"]["examples"]
         self.assertEqual(list(found), ["deploy-publish: `docker -q`"])
 
+    def test_the_user_is_asked_about_a_command_they_can_read(self):
+        work = "python3 - <<'E'\n" + "print('a long script')\n" * 12 + "E\n"
+        out = self.pre("Bash", command=f"cd {self.root}; {work}npm publish --tag next")["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertIn("(npm publish --tag next)", out["permissionDecisionReason"])
+        self.assertNotIn("ask", [e["event"] for e in store.all_events(self.project)])
+        self.assertIsNone(self.bash(work))  # the rest runs
+        for cmd in (f"cd {self.root} && npm publish --tag next", "npm test && npm publish",
+                    "gh release create v1 --notes '" + "long text " * 40 + "'"):  # one part: nothing to split
+            self.assertEqual(self.bash(cmd), "ask", cmd)
+
     def test_rm_targets_become_a_place(self):
         ctx = policy.Context("Bash", {"command": "rm -rf ~/Documents/old /x"}, self.project, cwd=str(self.root))
         self.assertEqual(policy.shape(ctx), "rm -rf ~/…")
