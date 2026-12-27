@@ -31,8 +31,8 @@ class SessionBase(NextBase):
         base = {"cwd": str(self.root), "session_id": sid}
         hook.on_session_start({"source": "startup", **base})
         for _ in range(3):
-            hook.on_pre_tool({"tool_name": "Bash", "tool_input": {"command": "git reset --hard"}, **base})
-        hook.on_post_tool({"tool_name": "Bash", "tool_input": {"command": "git reset --hard"},
+            hook.on_pre_tool({"tool_name": "Bash", "tool_input": {"command": "npm publish"}, **base})
+        hook.on_post_tool({"tool_name": "Bash", "tool_input": {"command": "npm publish"},
                            "tool_response": {"stdout": ""}, **base})
         hook.on_post_tool({"tool_name": "Bash", "tool_input": {"command": "python3 wolfpack.py slice start S-001"},
                            "tool_response": {"stdout": ""}, **base})

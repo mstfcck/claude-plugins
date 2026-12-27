@@ -76,7 +76,7 @@ Record with `wp decide --title "…" --class foundational|directional --decision
 
 **Proportion.** The user's bars ("pixel perfect", "industry practice") are goals to judge, not laws. A check that holds a quality bar ends with `[bar: <tolerance> (<source>)]`. You decide the bar (Directional) by the project's scale and stage, with a source (none: a guess), and tell the user in one line; they can override. `wp next` reopens a bar after 3 fixes for one check or a step's third run; a review can flag one (`P1 proportion`). Decide the bar again yourself; do not pause the slice.
 
-**Red zone (ask first):** sealing the brief, Foundational decisions, pivots, paid services or keys, auth/payment/privacy boundaries, force-push, deploying, publishing, pushing to `main` or merging when `merge` is `user`. A choice the user's message already made is decided: record it with their words. Actions that leave this machine always get their own confirmation. **Yellow zone (say it):** new dependencies, new tools or scripts.
+**Red zone (ask first):** sealing the brief, Foundational decisions, pivots, paid services or keys, auth/payment/privacy boundaries, deploying, publishing, pushing to `main` or merging when `merge` is `user`. A choice the user's message already made is decided: record it with their words. Actions that leave this machine always get their own confirmation. **Yellow zone (say it):** new dependencies, new tools or scripts.
 
 ## Triage
 

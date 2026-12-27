@@ -2,6 +2,19 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-27
+
+### Changed
+
+- Wolfpack stops your work with a question much less often. Where a safe way exists, it now tells Claude to take it, and nobody has to answer:
+  - **Force-push:** passes when the branch's work is already in `main`, for example when a session uses a branch again after its pull request was merged. Any other force-push is stopped, and Claude takes a new branch or merges.
+  - **Throwing away changes** (`git reset --hard`, `git restore` and the like): passes when there is nothing to lose. Otherwise Claude must stash the work first.
+  - **Deleting a folder outside the project:** stopped. Claude leaves the folder and names it in its report. Temp folders are still fine.
+  - **Printing a `.env` file** and **running a script straight from the internet:** stopped, with a safe way to do the same. `source .env` now passes. The rule about scripts from the internet also holds outside Wolfpack projects, as before.
+- A change to the files that decide what CI checks no longer asks at each edit. Wolfpack asks once, when the change goes to `main`.
+- With `merge` at `auto`, reading a web page no longer makes each merge a question. Wolfpack asks only when a page contained text that tries to give Claude instructions. It finds such text by known phrases, so it can miss some. Set `merge` to `user` if you want to approve each merge.
+- Sending data to your own computer (`localhost`) no longer asks.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
