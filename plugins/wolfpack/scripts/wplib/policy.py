@@ -791,6 +791,15 @@ def resolve(rule, ctx):
     return decision
 
 
+ASK_CHARS = 200  # about six lines on a phone; the app cuts a longer command
+
+
+def hides_its_risk(ctx):
+    """True for a long command of several parts: the user who is asked about it may not see the risky one."""
+    parts = [c for c in ctx.commands[0] if c.argv[:1] != ["cd"]]
+    return len(parts) > 1 and len(ctx.command) > ASK_CHARS
+
+
 def evaluate(policy, ctx):
     """All hits for this call, strongest first."""
     hits = []

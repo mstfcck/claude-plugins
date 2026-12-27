@@ -419,6 +419,12 @@ def on_pre_tool(inp):
         notes.append(guard[1])
     if note:
         notes.append(note.removeprefix("Wolfpack: "))
+    if hits and policy.hides_its_risk(ctx):
+        return specific("PreToolUse", permissionDecision="deny", permissionDecisionReason=(
+            "Wolfpack: the user must approve one part of this command, but a phone shows them only the start of a long "
+            "command. Nothing in it ran. Run the other parts without it, then run that part as its own short command "
+            "(only a `cd` before it, long text in a file); the user is asked then. The part: "
+            + "; ".join(h.reason for h in hits)))
     if hits:  # ask
         if proj:
             with store.locked(proj):

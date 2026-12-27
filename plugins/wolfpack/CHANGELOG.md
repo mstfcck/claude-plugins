@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-27
+
+### Fixed
+
+- When Wolfpack needs your yes, you can now see what for. A phone shows only the start of a long command, so the part that needs your yes could be out of view. Wolfpack now has Claude run that part as its own short command, and asks you about that.
+
 ## [0.4.0] - 2026-12-27
 
 ### Changed
