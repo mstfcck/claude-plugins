@@ -46,6 +46,8 @@ from .ui_selectors import (
     SIGNED_OUT_SELECTOR,
     STOP_BUTTON_SELECTORS,
     TEMP_CHAT_SELECTORS,
+    THINKING_LEVEL_LABELS,
+    THINKING_LEVEL_MENU_SELECTOR,
     TOOL_MODE_LABELS,
     UPLOAD_MENU_LABELS,
     UPLOAD_PROGRESS_SELECTORS,
@@ -199,9 +201,9 @@ SETTLE_SECONDS = 10  # for the page to finish its requests and changes after a s
 
 NOT_STARTED_SECONDS = 45  # a new chat gets its address within seconds, unless Gemini ignores the prompt
 
-# Added when Auto takes over from a model for hard work. It asks for depth; Gemini does not tell which model Auto uses.
-STRONG_MODELS = ("neon", "carbon")
-DEPTH_HINT = "\n\n(This is a complex task. Use your most capable model and think it through in depth. Do not mention this note.)"
+# These took up to 11 minutes for a one-line prompt from this plugin, and showed nothing for the first minutes.
+SLOW_MODELS = ("neon", "carbon")
+SLOW_ANSWER_SECONDS = 30 * 60
 
 JOB_KINDS = {"create_image": "image", "create_video": "video", "create_music": "music", "canvas": "canvas", "deep_research": "research"}
 MEDIA_KINDS = ("image", "video", "music")
@@ -234,6 +236,7 @@ class GeminiController:
         self.browser = browser
         self.jobs = Jobs(browser)
         self.chosen_model: str | None = None  # what the user picked with gemini_select_model; else Auto
+        self.chosen_level: str | None = None
         self.poll_interval = float(os.environ.get("GEMINI_POLL_INTERVAL", "0.5"))
 
     @staticmethod
@@ -356,9 +359,11 @@ class GeminiController:
         return []
 
     async def _close_menu(self, page: Any, selector: str) -> None:
-        """Until it is gone, a menu covers the button that opens it."""
-        await page.keyboard.press("Escape")
-        await self._wait_until_closed(page, selector)
+        """Until it is gone, a menu covers the button that opens it. A submenu needs an Escape of its own."""
+        for _ in range(2):
+            await page.keyboard.press("Escape")
+            if await self._wait_until_closed(page, selector):
+                return
 
     async def _wait_until_closed(self, page: Any, selector: str) -> bool:
         async def closed() -> bool:
@@ -523,6 +528,10 @@ class GeminiController:
                 continue
         return ""
 
+    async def _latest_answer(self, page: Any) -> tuple[int, str]:
+        """The number of answers and the last one: Gemini can give the same answer twice."""
+        return await page.locator(RESPONSE_TEXT_SELECTORS[0]).count(), await self._extract_latest_text(page)
+
     async def _extract_code_blocks(self, page: Any, only_latest: bool = True) -> list[dict[str, str]]:
         js = """
         (onlyLatest) => {
@@ -659,12 +668,71 @@ class GeminiController:
                 raise RuntimeError(f"Gemini did not switch to '{_label(option)}'. It still uses '{await self._detect_current_model(page)}'.")
         await settled(page, SETTLE_SECONDS)  # Gemini saves the choice and loads what the model needs
 
-    async def choose_model(self, model: str | None = None, list_only: bool = False) -> dict[str, Any]:
+    async def choose_model(self, model: str | None = None, list_only: bool = False, thinking_level: str | None = None) -> dict[str, Any]:
         """The gemini_select_model tool: the choice also holds for the next prompts of this session."""
-        result = await self.select_model(model=model, list_only=list_only)
-        if model and not list_only:
-            self.chosen_model = model
+        if list_only:
+            return await self.select_model(list_only=True)
+        model = model or (self.chosen_model if thinking_level else None)
+        self._check_level(model, thinking_level)
+        result = await self.select_model(model=model)
+        if thinking_level:
+            result["selected_model"] = await self._select_thinking_level(await self.get_gemini_page(), thinking_level)
+        if model:
+            self.chosen_model, self.chosen_level = model, thinking_level
         return result
+
+    def _check_level(self, model: str | None, level: str | None) -> None:
+        if level and (not model or self._is_auto(model)):
+            raise ValueError("Auto sets the thinking level itself. To choose a level, also name a model, for example Helium.")
+
+    async def _select_thinking_level(self, page: Any, level: str) -> str | None:
+        """Set how long the current model thinks. Returns the model as the page now shows it."""
+        labels = [label.casefold() for label in THINKING_LEVEL_LABELS[level]]
+
+        async def set_now() -> bool:
+            shown = (await self._detect_current_model(page) or "").casefold().split()
+            if level != "low":
+                return any(label in shown for label in labels)
+            return bool(shown) and not any(name.casefold() in shown for names in THINKING_LEVEL_LABELS.values() for name in names)
+
+        if await set_now():
+            return await self._detect_current_model(page)
+        for _ in range(2):  # the second look checks the choice in the menu, if the button does not show it
+            option = await self._open_level_menu(page, labels)
+            if option["checked"]:
+                await self._close_menu(page, MODEL_OPTION_SELECTOR)
+                await settled(page, SETTLE_SECONDS)
+                return await self._detect_current_model(page)
+            await page.locator(MODEL_OPTION_SELECTOR).nth(option["index"]).click(timeout=5000)
+            if not await self._wait_until_closed(page, MODEL_OPTION_SELECTOR):
+                await self._close_menu(page, MODEL_OPTION_SELECTOR)
+            if await self._wait_for(page, set_now, MENU_SECONDS):
+                await settled(page, SETTLE_SECONDS)
+                return await self._detect_current_model(page)
+        raise RuntimeError(f"Gemini did not switch to the thinking level '{level}'. Nothing was sent.")
+
+    async def _open_level_menu(self, page: Any, labels: list[str]) -> dict[str, Any]:
+        """Open the model menu and its submenu. Returns the item of the level."""
+        picker = await self._first_visible(page, MODEL_PICKER_SELECTORS)
+        if picker is None:
+            raise RuntimeError("Model selector dropdown not found. Use browser_snapshot.")
+        await self._open_model_menu(page, picker)
+        found: dict[str, Any] | None = None
+
+        async def shown() -> bool:
+            nonlocal found
+            items = await page.evaluate(MENU_ITEMS_JS, MODEL_OPTION_SELECTOR)
+            found = next((i for i in items if i["lines"][0].casefold() in labels), None)
+            return found is not None
+
+        submenu = await page.evaluate(MENU_ITEMS_JS, THINKING_LEVEL_MENU_SELECTOR)
+        if submenu:
+            await page.locator(THINKING_LEVEL_MENU_SELECTOR).nth(submenu[-1]["index"]).click(timeout=5000)
+            await self._wait_for(page, shown, MENU_SECONDS)
+        if found is None or found["disabled"]:
+            await self._close_menu(page, MODEL_OPTION_SELECTOR)
+            raise NotAvailableError(f"Gemini does not offer this thinking level for '{await self._detect_current_model(page)}' now. Nothing was sent.")
+        return found
 
     async def _select_auto(self, page: Any) -> None:
         """Use Auto if Gemini offers it now. Signed out, it may not; then the current model stays."""
@@ -789,10 +857,15 @@ class GeminiController:
         )
         return {"opened": True, "visible_options": items}
 
+    def waits(self, tool_mode: str | None, wait_for_completion: bool | None, model: str | None = None) -> bool:
+        """Media and the slow models take minutes, so they run in the background unless the caller wants to wait."""
+        if wait_for_completion is not None:
+            return wait_for_completion
+        return JOB_KINDS.get(tool_mode or "") not in MEDIA_KINDS and not self._is_slow(model or self.chosen_model)
+
     @staticmethod
-    def waits(tool_mode: str | None, wait_for_completion: bool | None) -> bool:
-        """Media takes minutes, so it runs in the background unless the caller wants to wait."""
-        return JOB_KINDS.get(tool_mode or "") not in MEDIA_KINDS if wait_for_completion is None else wait_for_completion
+    def _is_slow(model: str | None) -> bool:
+        return any(name in (model or "").casefold() for name in SLOW_MODELS)
 
     @staticmethod
     def _is_auto(model: str | None) -> bool:
@@ -801,13 +874,16 @@ class GeminiController:
     async def _uses_auto(self, page: Any) -> bool:
         return self._is_auto(await self._detect_current_model(page))
 
-    async def _refused(self, page: Any, before: str, sent_at: float, new_chat: bool) -> str | None:
-        """Why Gemini did not take the prompt: its error answer, or no reaction at all in a new chat."""
-        answer = await self._extract_latest_text(page)
-        if answer and answer != before:
+    async def _refused(self, page: Any, before: tuple[int, str], sent_at: float, new_chat: bool, model: str | None) -> str | None:
+        """Why there will be no answer: Gemini's error, no reaction in a new chat, or a slow model that is out of time."""
+        latest = await self._latest_answer(page)
+        answer = latest[1]
+        if answer and latest != before:
             error = len(answer) < 300 and ERROR_ANSWER.search(answer) and not await self._is_generating(page)
             return answer if error else None
         waited = time.monotonic() - sent_at
+        if self._is_slow(model):  # silence means nothing here
+            return f"(no answer in {SLOW_ANSWER_SECONDS // 60} minutes)" if waited > SLOW_ANSWER_SECONDS else None
         if new_chat and waited > NOT_STARTED_SECONDS and page.url.split("?")[0].rstrip("/") == GEMINI_APP_URL:
             return f"(no reaction in {NOT_STARTED_SECONDS} seconds)"
         return None
@@ -825,14 +901,8 @@ class GeminiController:
             await self._wait_until_loaded(page)
         return {
             "refused_by": refused_by,
-            "model_note": f"{refused_by} did not take the prompt, so it was sent again with Auto. Tell the user. Its answer: {reason!r}",
+            "model_note": f"{refused_by} did not answer the prompt, so it was sent again with Auto. Tell the user. The reason: {reason!r}",
         }
-
-    @staticmethod
-    def _prompt_for_auto(prompt: str, refused_by: str | None, tool_mode: str | None) -> str:
-        strong = any(name in (refused_by or "").casefold() for name in STRONG_MODELS)
-        media = JOB_KINDS.get(tool_mode or "") in MEDIA_KINDS  # there the hint would become part of the picture or song
-        return prompt + DEPTH_HINT if strong and not media else prompt
 
     async def _select_image_options(self, page: Any, options: list[list[str]]) -> None:
         """Choose the aspect ratio and the format in the menus below the prompt box. Each option is a list of its labels."""
@@ -867,14 +937,17 @@ class GeminiController:
 
     async def _submit(
         self, prompt: str, tool_mode: str | None, model: str | None, files: list[str] | None, auto: bool = False,
-        options: list[list[str]] | None = None,
-    ) -> tuple[Any, str, str | None]:
-        """Send the prompt. Returns the page, the answer before it, and the model it was sent with."""
+        options: list[list[str]] | None = None, level: str | None = None,
+    ) -> tuple[Any, tuple[int, str], str | None]:
+        """Send the prompt. Returns the page, the latest answer before it, and the model it was sent with."""
         page = await self.get_gemini_page()
         await self._assert_no_dialog(page)
-        model = model or self.chosen_model
+        if model is None:
+            model, level = self.chosen_model, level or self.chosen_level
         if model and not auto:
             await self.select_model(model=model)
+            if level:
+                await self._select_thinking_level(page, level)
         else:
             await self._select_auto(page)
         used = await self._detect_current_model(page)
@@ -883,7 +956,6 @@ class GeminiController:
         if files:
             await self.upload_files(files)
 
-        before_text = await self._extract_latest_text(page)
         input_box = await self._wait_for(page, lambda: self._first_visible(page, PROMPT_INPUT_SELECTORS), PAGE_SECONDS)
         if input_box is None:
             raise RuntimeError("Gemini prompt input box not found. Check the page with browser_snapshot.")
@@ -902,17 +974,18 @@ class GeminiController:
         await settled(page, SETTLE_SECONDS)
         # The send button comes with the text. The click waits until the button is on.
         send_btn = await self._wait_for(page, lambda: self._first_visible(page, SEND_BUTTON_SELECTORS), MENU_SECONDS)
+        before = await self._latest_answer(page)
         if send_btn is not None:
             await send_btn.click(timeout=15000)
         else:
             await page.keyboard.press("Enter")
         await page.wait_for_timeout(1500)
-        return page, before_text, used
+        return page, before, used
 
     async def _ask_in_background(
         self, prompt: str, kind: str, tool_mode: str | None = None, model: str | None = None,
         files: list[str] | None = None, new_chat: bool = True, save_path: str | None = None, output_dir: str | None = None,
-        options: list[list[str]] | None = None,
+        options: list[list[str]] | None = None, level: str | None = None,
     ) -> dict[str, Any]:
         """Send the prompt in a tab of its own and save the result when it is ready."""
         current = self.browser.current_page
@@ -920,7 +993,7 @@ class GeminiController:
         if not new_chat and current is not None and (current.url or "").startswith(GEMINI_BASE_URL):
             url = current.url  # go on with that chat
         ticks = 0  # how often Gemini was idle without a result
-        before = ""
+        before = (0, "")
         approved = False
         sent_at = 0.0
         fresh = url == GEMINI_APP_URL
@@ -932,22 +1005,20 @@ class GeminiController:
             nonlocal before, sent_at, used
             page = await self.get_gemini_page()
             await self._wait_until_loaded(page)
-            _, before, used = await self._submit(prompt, tool_mode, model, files, options=options)
+            _, before, used = await self._submit(prompt, tool_mode, model, files, options=options, level=level)
             sent_at = time.monotonic()
             return {"model": used}
 
         async def collect() -> dict[str, Any] | None:
             nonlocal ticks, approved, before, sent_at, used
             page = await self.get_gemini_page()
-            reason = await self._refused(page, before, sent_at, fresh)
+            reason = await self._refused(page, before, sent_at, fresh, used)
             if reason:
                 try:
                     switch = None if switched else await self._switch_to_auto(page, reason, fresh, used)
                     if switch:
                         switched.update(switch)
-                        _, before, used = await self._submit(
-                            self._prompt_for_auto(prompt, switched["refused_by"], tool_mode), tool_mode, None, files, auto=True, options=options
-                        )
+                        _, before, used = await self._submit(prompt, tool_mode, None, files, auto=True, options=options)
                         sent_at, ticks, approved = time.monotonic(), 0, False
                         return None
                 except Exception as exc:  # never send it a third time
@@ -962,7 +1033,8 @@ class GeminiController:
             if await self._is_generating(page):
                 ticks = 0
                 return None
-            answer = await self._extract_latest_text(page)
+            latest = await self._latest_answer(page)
+            answer = latest[1]
             result = None
             if kind == "research":
                 report = await self._research_report(page) if approved else None
@@ -974,7 +1046,7 @@ class GeminiController:
                 await page.wait_for_timeout(1000)
                 result = {"saved_to": (await self.canvas("save", save_path=save_path))["saved_to"]}
             elif kind == "answer" and ticks:  # the second look, so the text is complete
-                if answer and answer != before:
+                if answer and latest != before:
                     result = await self._save_answer(page, output_dir)
             ticks += 1
             patience = {"image": 200 if animated else 20, "video": 200, "music": 200, "research": 8}.get(kind, 20)
@@ -985,9 +1057,10 @@ class GeminiController:
             return result
 
         research = kind == "research"
+        minutes = 75 if research else 60 if self._is_slow(model or self.chosen_model) else 30  # 60: also time for Auto
         return await self.jobs.start(
             kind, prompt, url, submit, collect,
-            interval=self.poll_interval * (30 if research else 6), timeout=(75 if research else 30) * 60,
+            interval=self.poll_interval * (30 if research else 6), timeout=minutes * 60,
         )
 
     async def ask(
@@ -1002,39 +1075,39 @@ class GeminiController:
         output_dir: str | None = None,
         aspect_ratio: str | None = None,
         image_format: str | None = None,
+        thinking_level: str | None = None,
     ) -> dict[str, Any]:
         options = ([[aspect_ratio]] if aspect_ratio else []) + ([IMAGE_FORMAT_LABELS[image_format]] if image_format else [])
         if options and tool_mode != "create_image":
             raise ValueError("aspect_ratio and image_format work only with tool_mode create_image.")
-        if not self.waits(tool_mode, wait_for_completion):
+        self._check_level(model or self.chosen_model, thinking_level)
+        if not self.waits(tool_mode, wait_for_completion, model):
             return await self._ask_in_background(
                 prompt, JOB_KINDS.get(tool_mode or "", "answer"), tool_mode, model, files, new_chat, output_dir=output_dir,
-                options=options,
+                options=options, level=thinking_level,
             )
         if new_chat:
             await self.open(new_chat=True)
-        page, before_text, used = await self._submit(prompt, tool_mode, model, files, options=options)
+        page, before, used = await self._submit(prompt, tool_mode, model, files, options=options, level=thinking_level)
         sent_at = time.monotonic()
         switched: dict[str, Any] = {}
 
         deadline = time.monotonic() + timeout_seconds
-        last_seen = before_text
+        last_seen = before
         stable_ticks = 0
 
         while time.monotonic() < deadline:
             generating = await self._is_generating(page)
-            reason = None if switched else await self._refused(page, before_text, sent_at, new_chat)
+            reason = None if switched else await self._refused(page, before, sent_at, new_chat, used)
             if reason:
                 switched = await self._switch_to_auto(page, reason, new_chat, used) or {}
                 if not switched:
                     break
-                _, before_text, used = await self._submit(
-                    self._prompt_for_auto(prompt, switched["refused_by"], tool_mode), tool_mode, None, files, auto=True, options=options
-                )
-                last_seen, stable_ticks = before_text, 0
+                _, before, used = await self._submit(prompt, tool_mode, None, files, auto=True, options=options)
+                last_seen, stable_ticks = before, 0
                 continue
-            current = await self._extract_latest_text(page)
-            if not generating and current and current != before_text:
+            current = await self._latest_answer(page)
+            if not generating and current[1] and current != before:
                 if current == last_seen:
                     stable_ticks += 1
                     if stable_ticks >= 2:

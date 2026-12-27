@@ -54,11 +54,50 @@ Claude Code does not show what changed. Read it in the [changelog](CHANGELOG.md)
 | `/gemini-use:notebook <list\|open\|create> [name]` | Works with notebooks |
 | `/gemini-use:schedule [list\|task]` | Lists or creates scheduled actions |
 
-Prompts use Gemini's Auto model unless you name another one, and Gemini keeps the last model used as its setting. With another model, Gemini can answer a prompt from this plugin with an error although it works when you send it by hand. We saw this with Carbon and Neon. The plugin then sends the prompt once more with Auto and tells you. For Neon and Carbon it also asks Auto to use its most capable model; Gemini does not show whether it did.
-
 You can also just ask; the `gemini-use` skill picks from the 27 MCP tools.
 
 When Google changes the Gemini page, a selector can stop working. Claude then falls back to a numbered snapshot of the page (`browser_snapshot`).
+
+## Models, thinking levels and limits
+
+Prompts use Auto unless you name another model, for example "ask Gemini with Helium, thinking level high". Gemini keeps the last model used as its setting.
+
+### What Google says
+
+From Google's help pages [About Gemini models](https://support.google.com/gemini/answer/18648722?hl=en) and [Gemini Apps limits](https://support.google.com/gemini/answer/16275805?hl=en), read on 2026-12-27. Google can change this at any time, so the pages count, not this summary. They describe personal accounts; with a work or school account, it depends on the Workspace license.
+
+| Model | What it is for | Plans that can choose it in a chat |
+|---|---|---|
+| Auto | Chooses the model and the thinking level for each prompt, and saves usage | All |
+| Helium | Speed and performance in balance | All |
+| Neon | Deeper analysis and complex workflows | Pro, Ultra |
+| Carbon | Advanced coding and the hardest, longest problems | Ultra |
+
+- **Auto** chooses only between Helium and a fast, lightweight model. No wording in a prompt makes it use Neon or Carbon; you choose those yourself.
+- **Thinking levels** are Low, Medium and High. You can set one only for a model that you choose yourself. Without a choice it is Low.
+- **Usage** depends on the prompt, the model, the features and the length of the chat. Stronger models and higher levels use more. Deep Research and video use a lot.
+- **Limits** refresh every 5 hours, until you reach a weekly limit. Google publishes no number of prompts, only how the plans compare:
+
+| Plan | Usage limit | Context window |
+|---|---|---|
+| No plan | Standard | 32k tokens |
+| Google AI Plus | 2x standard | 128k tokens |
+| Google AI Pro | 4x standard | 1 million tokens |
+| Google AI Ultra | 5x or 20x Pro | 1 million tokens |
+
+- **At the limit**, with a plan, chats go on with the fast, lightweight model. Without one, you wait for the refresh or upgrade.
+
+### What the plugin does
+
+| Model | Thinking level | How it runs |
+|---|---|---|
+| Auto (default) | Set by Gemini | Claude waits for the answer |
+| Helium | Low, Medium, High | Claude waits for the answer |
+| Neon, Carbon | Low, Medium, High | In the background; the answer goes to a file |
+
+Neon and Carbon can be slow when a program sends the prompt. In our few tests, Neon needed 1.5 to 11 minutes for a one-line prompt that it answered at once when sent by hand. Carbon needed 9 minutes. We do not know why. The plugin waits up to 30 minutes for them. If you need an answer soon, use Auto or Helium, or send the prompt yourself.
+
+If Gemini answers with an error, or a model does not answer in time, the plugin sends the prompt once more with Auto and tells you. That answer does not come from the model you asked for.
 
 ## Where files go
 
@@ -79,7 +118,7 @@ Everything Claude saves from Gemini goes to `.gemini-use/` in your project:
 
 The plugin's code writes these files. Claude does not type the content again; for reports, media and long answers it gets only the path and a few facts, which saves tokens. Ask for a summary if you want one.
 
-Deep Research, images, videos and music run in the background, each in its own tab that closes when it is done. You can go on working meanwhile, but keep Claude Code and the Chrome window open. If you close Claude Code, Gemini may still finish; the job file has the link to the chat.
+Deep Research, images, videos, music and prompts with Neon or Carbon run in the background, each in its own tab that closes when it is done. You can go on working meanwhile, but keep Claude Code and the Chrome window open. If you close Claude Code, Gemini may still finish; the job file has the link to the chat.
 
 File names are `<date>-<title>`, for example `2026-12-23-galata-tower-history.md`. Nothing is overwritten: a second file with the same name gets `-2`. To save somewhere else, name the folder or file in your request.
 

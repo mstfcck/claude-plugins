@@ -2,6 +2,23 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- You can choose how long Helium, Neon and Carbon think: Low, Medium or High.
+- The README explains Gemini's models, how Auto chooses, and the limits of each plan, with links to Google's pages.
+
+### Changed
+
+- Prompts with Neon or Carbon run in the background, and the answer is saved to a file. These models can need many minutes.
+- When Auto takes over from Neon or Carbon, your prompt is sent as you wrote it. The added note asked Auto for its most capable model, but Auto never uses Neon or Carbon.
+
+### Fixed
+
+- A slow answer from Neon or Carbon no longer counts as a refusal after 45 seconds. The plugin waits up to 30 minutes before it uses Auto.
+- When Gemini gives the same answer twice in a chat, the plugin takes the second one at once. Before, it waited until its time was up.
+
 ## [0.1.2] - 2026-12-25
 
 ### Added

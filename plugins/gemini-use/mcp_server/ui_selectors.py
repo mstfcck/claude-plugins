@@ -80,6 +80,10 @@ USER_MESSAGE_SELECTORS = [
 
 AUTO_MODEL_LABELS = ["Auto", "Otomatik"]
 
+# The submenu at the end of the model menu. The picker shows the level after the model's name, but not Low.
+THINKING_LEVEL_MENU_SELECTOR = 'gem-menu-item[role="menuitem"][aria-haspopup="true"]'
+THINKING_LEVEL_LABELS = {"low": ["Low", "Düşük"], "medium": ["Medium", "Orta"], "high": ["High", "Yüksek"]}
+
 CANVAS_PANEL_SELECTORS = [
     'immersive-entry-chip mat-button-toggle[value="code"]',
     "immersive-entry-chip .monaco-editor",

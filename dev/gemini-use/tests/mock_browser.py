@@ -28,7 +28,9 @@ class MockKeyboard:
 
     async def press(self, key: str) -> None:
         self.page.pressed_keys.append(key)
-        if key == "Escape":
+        if key == "Escape" and self.page.level_menu_open:  # the submenu closes first
+            self.page.level_menu_open = False
+        elif key == "Escape":
             self.page.plus_menu_open = False
             self.page.model_menu_open = False
         elif key == "Enter" and self.page.typed_buffer:
@@ -146,7 +148,7 @@ class MockLocator:
         if self.selector == "model-response message-content":
             return p.responses[self.index] if p.responses else ""
         if self.selector and "bard-mode-switcher" in self.selector:
-            return p.current_model
+            return p.current_model if p.thinking_level == "Low" else f"{p.current_model}\n{p.thinking_level}"
         if self.selector and "immersive-editor" in self.selector:
             return p.canvas_content
         return ""
@@ -166,6 +168,12 @@ class MockLocator:
                 p.chosen_image_options[p.open_image_menu] = p.image_options[p.open_image_menu][self.index]
             elif "side-nav-sparkle-button" in s:
                 p.sidebar_closed = False
+            elif "aria-haspopup" in s and "gem-menu-item" in s:
+                p.level_menu_open = True
+            elif '[role="menuitemradio"]' in s and p.menu_items(s)[self.index]["lines"][0] in p.thinking_levels:
+                if not p.ignore_level_clicks:
+                    p.thinking_level = p.menu_items(s)[self.index]["lines"][0]
+                p.model_menu_open = p.level_menu_open = False
             elif '[role="menuitemradio"]' in s:
                 p._handle_label_click(p.menu_items(s)[self.index]["lines"][-1])
             elif "Send" in s or "send-button" in s:
@@ -260,6 +268,10 @@ class MockPage:
         self.generating = False
         self.current_model = "Neon High"
         self.available_models = ["Fast", "Thinking", "Pro", "Neon High"]
+        self.thinking_levels = ["Low", "Medium", "High"]
+        self.thinking_level = "Low"
+        self.level_menu_open = False
+        self.ignore_level_clicks = False
         self.signed_in = True
         self.sidebar_closed = False
         self.dialog: str | None = None
@@ -319,8 +331,12 @@ class MockPage:
             chosen = self.chosen_image_options.get(self.open_image_menu)
             return [{"index": i, "lines": [o], "disabled": False, "checked": o == chosen}
                     for i, o in enumerate(self.image_options[self.open_image_menu])]
+        if "aria-haspopup" in selector:
+            rows = [["Thinking level"]] if self.model_menu_open and self.thinking_levels else []
+            return [{"index": i, "lines": r, "disabled": False, "checked": False} for i, r in enumerate(rows)]
         if self.model_menu_open:
             rows = [["For daily use", m] if m in self.seen_models else ["For daily use", "New", m] for m in self.available_models]
+            rows += [[level, "How long it thinks"] for level in self.thinking_levels] if self.level_menu_open else []
         elif self.plus_menu_open and "bard-mode-option" not in selector:
             rows = [[label] for label in PLUS_MENU_LABELS]
         else:
@@ -330,7 +346,7 @@ class MockPage:
             rows = [] if shown_for < 0 else rows[:1] if shown_for < 250 else rows
         return [
             {"index": i, "lines": r, "disabled": r[-1] in self.disabled_labels,
-             "checked": r[-1] == self.current_model or r[-1].lower() == self.active_tool}
+             "checked": self.thinking_level == r[0] or r[-1] == self.current_model or r[-1].lower() == self.active_tool}
             for i, r in enumerate(rows)
         ]
 
