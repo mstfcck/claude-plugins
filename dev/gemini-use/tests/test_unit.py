@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -574,9 +575,9 @@ class TestMCPProtocolAndAllTools(unittest.IsolatedAsyncioTestCase):
             err, data = await self._call("gemini_ask", {"prompt": "Hello", "timeout_seconds": 1})
         self.assertEqual((data["response"], page.user_queries), (refusal, ["Hello"]))  # Auto itself: no second try
 
-    async def test_auto_gets_a_depth_hint_only_for_the_strong_models(self) -> None:
+    async def test_the_prompt_stays_as_it_is_when_auto_takes_over(self) -> None:
         page = self.mock_browser.contexts[0].pages[0]
-        page.available_models += ["Auto", "Carbon", "Helium"]
+        page.available_models += ["Auto", "Carbon"]
         send = MockPage._submit_prompt
 
         def refuse(p: MockPage) -> None:
@@ -584,13 +585,93 @@ class TestMCPProtocolAndAllTools(unittest.IsolatedAsyncioTestCase):
             if p.current_model != "Auto":
                 p.responses[-1] = f"{p.current_model}: I encountered an error."
 
-        for model, hinted in (("Carbon", True), ("Neon High", True), ("Helium", False)):
-            page.user_queries.clear()
-            with mock.patch.object(MockPage, "_submit_prompt", refuse):
-                err, data = await self._call("gemini_ask", {"prompt": "Hello", "model": model})
+        with mock.patch.object(MockPage, "_submit_prompt", refuse):
+            err, data = await self._call("gemini_ask", {"prompt": "Hello", "model": "Carbon", "wait_for_completion": True})
+        self.assertFalse(err, data)
+        self.assertEqual((data["model"], page.user_queries), ("Auto", ["Hello", "Hello"]))
+
+    async def test_the_same_answer_twice_is_a_new_answer(self) -> None:
+        for wait in (True, True, False, False):
+            ask = self._call("gemini_ask", {"prompt": "Say OK", "wait_for_completion": wait, "timeout_seconds": 20})
+            err, data = await asyncio.wait_for(ask, 5)  # it does not use up its time
             self.assertFalse(err, data)
-            self.assertEqual((data["model"], page.user_queries[0]), ("Auto", "Hello"))
-            self.assertEqual("most capable model" in page.user_queries[1], hinted, model)
+            if not wait:
+                data = await self._finished_job(data["id"])
+            self.assertEqual(data["status"], "COMPLETED", data)
+
+    async def test_an_old_answer_is_not_taken_for_the_new_one(self) -> None:
+        page = self.mock_browser.contexts[0].pages[0]
+        page.responses.append("The old answer")
+
+        def silent(p: MockPage) -> None:
+            p.typed_buffer = ""
+
+        with mock.patch.object(MockPage, "_submit_prompt", silent):
+            started = time.monotonic()
+            await self._call("gemini_ask", {"prompt": "Hello", "timeout_seconds": 1})
+        self.assertGreaterEqual(time.monotonic() - started, 1)
+
+    async def test_a_thinking_level_is_chosen_with_a_model(self) -> None:
+        page = self.mock_browser.contexts[0].pages[0]
+        page.available_models += ["Auto", "Helium"]
+        numbers = iter(range(9))  # each answer is a new one
+        ask = lambda **extra: self._call("gemini_ask", {"prompt": f"Hello {next(numbers)}", **extra})  # noqa: E731
+        for level, shown in (("high", "Helium High"), ("medium", "Helium Medium"), ("low", "Helium")):
+            err, data = await ask(model="Helium", thinking_level=level)
+            self.assertFalse(err, data)
+            self.assertEqual(data["model"], shown)
+
+        _, data = await self._call("gemini_select_model", {"model": "Helium", "thinking_level": "high"})
+        self.assertEqual(data["selected_model"], "Helium High")
+        page.thinking_level = "Low"  # somebody changed it in the window
+        self.assertEqual((await ask())[1]["model"], "Helium High")  # the choice holds for the session
+        opened = page.menus_opened
+        await self._call("gemini_select_model", {"thinking_level": "high"})
+        self.assertEqual(page.menus_opened - opened, 1)  # only for the model: the level is right already
+
+    async def test_a_thinking_level_that_cannot_be_set_sends_nothing(self) -> None:
+        page = self.mock_browser.contexts[0].pages[0]
+        page.available_models += ["Auto", "Helium"]
+        for model in ({}, {"model": "Auto"}):
+            err, msg = await self._call("gemini_ask", {"prompt": "Hello", "thinking_level": "high", **model})
+            self.assertTrue(err)
+            self.assertIn("Auto sets the thinking level itself", msg)
+        page.ignore_level_clicks = True
+        err, msg = await self._call("gemini_ask", {"prompt": "Hello", "model": "Helium", "thinking_level": "high"})
+        self.assertTrue(err)
+        self.assertIn("did not switch to the thinking level", msg)
+        page.thinking_levels = []
+        err, msg = await self._call("gemini_ask", {"prompt": "Hello", "model": "Helium", "thinking_level": "high"})
+        self.assertTrue(err)
+        self.assertIn("does not offer this thinking level", msg)
+        self.assertEqual(page.user_queries, [])
+        self.assertFalse(page.model_menu_open)
+
+    async def test_neon_and_carbon_are_waited_for_in_the_background(self) -> None:
+        real_init, send = MockPage.__init__, MockPage._submit_prompt
+        sent: list[str] = []
+
+        def with_models(p: MockPage, *args: Any, **kwargs: Any) -> None:
+            real_init(p, *args, **kwargs)
+            p.available_models += ["Auto", "Carbon"]
+
+        def silent(p: MockPage) -> None:
+            sent.append(p.current_model)
+            if p.current_model == "Auto":
+                send(p)
+            else:
+                p.typed_buffer, p.generating = "", True
+
+        patches = (mock.patch.object(MockPage, "__init__", with_models), mock.patch.object(MockPage, "_submit_prompt", silent))
+        with patches[0], patches[1], mock.patch("mcp_server.gemini.NOT_STARTED_SECONDS", 0):
+            err, job = await self._call("gemini_ask", {"prompt": "Hello", "model": "Carbon", "new_chat": True})
+            self.assertFalse(err, job)
+            self.assertEqual((job["kind"], job["status"], job["model"]), ("answer", "RUNNING", "Carbon"))
+            await asyncio.sleep(0.3)
+            self.assertEqual(sent, ["Carbon"])  # silence alone does not count as a refusal
+            with mock.patch("mcp_server.gemini.SLOW_ANSWER_SECONDS", 0):
+                job = await self._finished_job(job["id"])
+        self.assertEqual((job["status"], job["model"], job["refused_by"], sent), ("COMPLETED", "Auto", "Carbon", ["Carbon", "Auto"]), job)
 
     async def test_the_fallback_goes_by_the_model_the_prompt_was_sent_with(self) -> None:
         page = self.mock_browser.contexts[0].pages[0]

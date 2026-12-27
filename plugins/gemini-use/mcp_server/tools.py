@@ -7,7 +7,7 @@ from typing import Any
 from .browser import BrowserManager
 from .gemini import GeminiController
 from .protocol import MCPServer
-from .ui_selectors import ASPECT_RATIOS, IMAGE_FORMAT_LABELS, SIDEBAR_SECTIONS, TOOL_MODE_LABELS
+from .ui_selectors import ASPECT_RATIOS, IMAGE_FORMAT_LABELS, SIDEBAR_SECTIONS, THINKING_LEVEL_LABELS, TOOL_MODE_LABELS
 
 
 async def _async(value: Any) -> Any:
@@ -53,16 +53,17 @@ def register_tools(server: MCPServer, browser: BrowserManager, gemini: GeminiCon
     )
     server.add_tool(
         name="gemini_ask",
-        description="Send a prompt to Gemini Web with optional model switching, '+' tool activation (Search Google, Create image/video/music, Canvas, Deep research, Guided learning), and local file uploads. Waits for the answer, but runs create_image, create_video and create_music as a background job that saves the files itself. An answer over 4,000 characters is saved to .gemini-use/answers, and only its start is returned.",
+        description="Send a prompt to Gemini Web with optional model switching, '+' tool activation (Search Google, Create image/video/music, Canvas, Deep research, Guided learning), and local file uploads. Waits for the answer, but runs create_image, create_video, create_music and all prompts with Neon or Carbon as a background job that saves the result itself. An answer over 4,000 characters is saved to .gemini-use/answers, and only its start is returned.",
         input_schema={
             "type": "object",
             "properties": {
                 "prompt": {"type": "string", "description": "Message to send to Gemini."},
                 "tool_mode": {"type": "string", "enum": ["none", *list(TOOL_MODE_LABELS.keys())], "default": "none"},
                 "model": {"type": "string", "description": "Only if the user names a model. Default: Auto, or the model chosen with gemini_select_model in this session."},
+                "thinking_level": {"type": "string", "enum": list(THINKING_LEVEL_LABELS), "description": "Only if the user wants a level, and only with a model: Auto sets its own. Gemini's default is low."},
                 "files": {"type": "array", "items": {"type": "string"}},
                 "new_chat": {"type": "boolean", "default": False},
-                "wait_for_completion": {"type": "boolean", "description": "false: run as a background job in its own tab and save the result to a file. Default: false for image, video and music, else true."},
+                "wait_for_completion": {"type": "boolean", "description": "false: run as a background job in its own tab and save the result to a file. Default: false for image, video, music, Neon and Carbon, else true."},
                 "timeout_seconds": {"type": "integer", "default": 180},
                 "output_dir": {"type": "string", "description": "Folder for the files of a background job."},
                 "aspect_ratio": {"type": "string", "enum": ASPECT_RATIOS, "description": "Only for create_image, and only if the user wants a certain shape."},
@@ -76,8 +77,9 @@ def register_tools(server: MCPServer, browser: BrowserManager, gemini: GeminiCon
             files=args.get("files"), new_chat=args.get("new_chat", False),
             wait_for_completion=args.get("wait_for_completion"), timeout_seconds=args.get("timeout_seconds", 180),
             output_dir=args.get("output_dir"), aspect_ratio=args.get("aspect_ratio"), image_format=args.get("image_format"),
+            thinking_level=args.get("thinking_level"),
         ),
-        shares_tab=lambda args: gemini.waits(args.get("tool_mode"), args.get("wait_for_completion")),
+        shares_tab=lambda args: gemini.waits(args.get("tool_mode"), args.get("wait_for_completion"), args.get("model")),
     )
     server.add_tool(
         name="gemini_read_response",
@@ -100,13 +102,17 @@ def register_tools(server: MCPServer, browser: BrowserManager, gemini: GeminiCon
     )
     server.add_tool(
         name="gemini_select_model",
-        description="List the models in the prompt bar, with those the account cannot use now, or switch to one for the next prompts of this session too. Fails if Gemini does not switch. Prompts use Auto unless the user chose a model.",
+        description="List the models in the prompt bar, with those the account cannot use now, or switch to one, with an optional thinking level, for the next prompts of this session too. Fails if Gemini does not switch. Prompts use Auto unless the user chose a model.",
         input_schema={
             "type": "object",
-            "properties": {"model": {"type": "string"}, "list_only": {"type": "boolean", "default": False}},
+            "properties": {
+                "model": {"type": "string"},
+                "thinking_level": {"type": "string", "enum": list(THINKING_LEVEL_LABELS), "description": "Not with Auto."},
+                "list_only": {"type": "boolean", "default": False},
+            },
             "additionalProperties": False,
         },
-        handler=lambda args: gemini.choose_model(model=args.get("model"), list_only=args.get("list_only", False)),
+        handler=lambda args: gemini.choose_model(model=args.get("model"), list_only=args.get("list_only", False), thinking_level=args.get("thinking_level")),
     )
     server.add_tool(
         name="gemini_select_tool",

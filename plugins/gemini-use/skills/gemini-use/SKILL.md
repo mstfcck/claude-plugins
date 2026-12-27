@@ -28,19 +28,23 @@ local Chrome browser over CDP (`http://127.0.0.1:9222`).
      user. Many page loads in a short time cause it, so run at most two background jobs at once.
    - **Model:** the tools use Auto. Pass `model` only if the user names one, and never because you think
      another fits better. If they want it for all prompts, call `gemini_select_model`.
-   - **An answer that fails or never starts:** Gemini often refuses prompts sent by this plugin with
-     Neon or Carbon (images work), although the same prompt works when the user sends it by hand. The
-     tools then send it once more with Auto, by themselves; the result has `refused_by` and `model_note`.
-     After Neon and Carbon, except for media, a note in the prompt also asks Auto for its most capable
-     model. Gemini does not show which one it used, so do not claim that. Tell the user that Auto
-     answered. If Auto fails too, do not retry in a loop, and do not try to make the prompts look typed
-     by a person.
+   - **Thinking level:** pass `thinking_level` (`low`, `medium`, `high`) only if the user wants one, and only
+     with Helium, Neon or Carbon. Auto sets its own level. Higher levels use more of the user's limit.
+   - **Which model for what:** if the user asks, Google recommends Neon for deep analysis and Carbon for hard
+     coding. Auto uses only Helium and a lighter model, whatever the prompt says. The plugin's README has
+     Google's table of models, plans and limits.
+   - **Neon and Carbon are slow here:** they can need many minutes, so they run as background jobs (rule 3).
+     Tell the user. The answer is in the job's file; read it if the user wants the answer here. Do not send
+     the prompt again meanwhile.
+   - **An answer that fails:** after an error, or no answer in time, the tools send the prompt once more with
+     Auto; the result has `refused_by` and `model_note`. Tell the user that Auto answered. If Auto fails
+     too, do not retry in a loop, and do not try to make the prompts look typed by a person.
 2. **Self-healing fallback (`browser-use` pattern):** If any Gemini UI selector fails due to a
    UI update, call `browser_snapshot` (optionally with a screenshot), inspect the numbered
    interactive elements, and call `browser_interact(action="click", snapshot_index=...)`.
 3. **Long work runs in the background:** Deep Research (`gemini_deep_research(action="start", topic=...)`),
    images, videos and music (`gemini_ask(prompt=..., tool_mode="create_image"|"create_video"|"create_music")`)
-   return a job at once. The server watches it in its own tab and saves the result.
+   and prompts with Neon or Carbon return a job at once. The server watches it in its own tab and saves the result.
    - Run the job's `wait_command` with Bash in the background: it ends when the job ends and shows the
      saved path. Tell the user the job has started, then go on with other work or end your turn. Never poll in
      a loop. Without Bash, call `gemini_jobs` when the user asks.
