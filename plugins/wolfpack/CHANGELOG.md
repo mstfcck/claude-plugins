@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-31
+
+### Fixed
+
+- The feedback report knows the prices of Opus 5.6, Sonnet 5.6 and the Fable models. Before, it counted a run on Opus 5.6, which architecture steps use, at half its price. A version that Wolfpack does not know yet now costs as the newest one of its family, not as Sonnet.
+
 ## [0.5.0] - 2026-12-31
 
 Most of this makes sessions that work at the same time, each on a branch of its own, easier to merge. Run `/wolfpack:setup` once in each project: it adds a `.wolfpack/.gitattributes` file. Branches that you merge need that file too.

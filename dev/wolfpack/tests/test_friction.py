@@ -191,6 +191,21 @@ class CostTest(unittest.TestCase):
         self.assertFalse(assumed)
         self.assertTrue(runs.cost({"model": "some-other-model", "input": 1})[1])
 
+    def test_current_models_have_their_own_price(self):
+        for model, usd in (("claude-fable-5-2", 48.2), ("claude-opus-5-6", 24.2), ("claude-sonnet-5-6", 12.1),
+                           ("claude-haiku-5-5", 0.61)):
+            got, assumed = runs.cost({"model": model, "input": 1_000_000, "output": 1_000_000,
+                                      "cache_read": 1_000_000})
+            self.assertAlmostEqual(got, usd, msg=model)
+            self.assertFalse(assumed, model)
+
+    def test_an_unknown_version_costs_as_its_family(self):
+        for model, usd in (("claude-opus-9", 4.0), ("anthropic.claude-haiku-9", 0.10), ("claude-fable-9", 8.0),
+                           ("another-model", 2.0), (None, 2.0)):
+            got, assumed = runs.cost({"model": model, "input": 1_000_000})
+            self.assertAlmostEqual(got, usd, msg=str(model))
+            self.assertTrue(assumed, str(model))
+
 
 class HeavyRunSourceTest(FrictionBase):
     def test_a_heavy_run_says_where_its_cost_came_from(self):
