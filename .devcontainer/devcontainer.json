@@ -1,0 +1,35 @@
+// Dev container with everything that `make check` needs. Reference: https://containers.dev/implementors/json_reference/
+{
+  "name": "claude-plugins",
+  // Python 3.15 and 3.11 (see Dockerfile).
+  "build": { "dockerfile": "Dockerfile" },
+  // Hostname = folder name: Claude Code Remote Control shows the hostname as the machine name in the Claude app.
+  "runArgs": ["--hostname=${localWorkspaceFolderBasename}"],
+
+  "features": {
+    // The Node.js version of CI.
+    "ghcr.io/devcontainers/features/node:1": { "version": "26" },
+    // GitHub CLI: git push and gh (pull requests). See git-setup.sh.
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+
+  // Claude Code and GitHub CLI logins, kept in volumes when the container is built again.
+  "mounts": [
+    "source=claude-code-config,target=/home/vscode/.claude,type=volume",
+    "source=gh-config,target=/home/vscode/.config/gh,type=volume"
+  ],
+  "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/vscode/.claude" },
+  // A new volume belongs to root; give it to the container user. Claude Code from the official native installer.
+  "postCreateCommand": "sudo chown vscode:vscode /home/vscode/.claude /home/vscode/.config/gh && curl -fsSL https://claude.ai/install.sh | bash",
+  // On every start: git uses the gh login (if there is one) and commits as that GitHub user.
+  "postStartCommand": ".devcontainer/git-setup.sh",
+  "remoteEnv": { "PATH": "${containerEnv:PATH}:/home/vscode/.local/bin" },
+
+  "customizations": {
+    "vscode": {
+      "extensions": ["anthropic.claude-code", "ms-python.python"]
+    }
+  },
+
+  "remoteUser": "vscode"
+}
