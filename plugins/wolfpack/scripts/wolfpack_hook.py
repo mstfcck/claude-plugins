@@ -442,6 +442,27 @@ def on_pre_tool(inp):
 
 # --- PostToolUse -------------------------------------------------------------------------
 
+SHOWN_CHARS = 8000  # characters shown of an output with few but long lines
+
+
+def cut(line, limit):
+    """The start and the end of a long line, and how much is missing between them."""
+    if len(line) <= limit:
+        return line
+    tail = limit // 3
+    return f"{line[:limit - tail]}…[{len(line) - limit} characters left out]…{line[-tail:]}"
+
+
+def readable(text):
+    """For the log: JSON in a few long lines gets a line per value, so that Read and Grep can take a part of it."""
+    if max(map(len, text.splitlines()), default=0) <= 2000:
+        return text
+    try:
+        return json.dumps(json.loads(text), indent=1, ensure_ascii=False)
+    except ValueError:
+        return text
+
+
 def shrink(text, rel_log, conf):
     lines = text.splitlines()
     h, t = conf.get("head", 20), conf.get("tail", 40)
@@ -449,14 +470,16 @@ def shrink(text, rel_log, conf):
     middle = lines[h:max(h, len(lines) - t)]
     err = re.compile(conf.get("error_pattern", "error"), re.I)
     errs = [f"{h + i + 1}: {l}" for i, l in enumerate(middle) if err.search(l)][: conf.get("error_lines", 40)]
-    cut = [l if len(l) <= 400 else l[:400] + "…" for l in head]
+    limit = max(400, SHOWN_CHARS // max(1, len(head) + len(tail)))  # few lines: more of each
     out = [f"[Wolfpack: output was {len(lines)} lines / {len(text)} chars; the full text is in {rel_log}. "
-           "Read parts of it with Read (offset/limit) or Grep.]", *cut,
-           f"[… {len(middle)} lines omitted" + (f"; {len(errs)} lines that look like errors follow" if errs else "") + " …]"]
-    out += [l if len(l) <= 400 else l[:400] + "…" for l in errs]
+           "Read parts of it with Read (offset/limit) or Grep.]", *(cut(l, limit) for l in head)]
+    if middle:
+        out.append(f"[… {len(middle)} lines omitted"
+                   + (f"; {len(errs)} lines that look like errors follow" if errs else "") + " …]")
+    out += [cut(l, 400) for l in errs]
     if errs:
         out.append("[…]")
-    out += [l if len(l) <= 400 else l[:400] + "…" for l in tail]
+    out += [cut(l, limit) for l in tail]
     return "\n".join(out)
 
 
@@ -492,7 +515,7 @@ def offload(project, tool, tool_input, resp, conf):
     name = re.sub(r"[^A-Za-z0-9_.-]", "_", tool)[:40]
     log = project.logs / f"{store.now().replace(':', '')}-{name}-{tool_key(tool, tool_input)[:6]}.log"
     header = f"$ {tool_input.get('command')}\n\n" if tool == "Bash" else f"{tool} {json.dumps(tool_input)[:500]}\n\n"
-    store.atomic_write(log, header + text)
+    store.atomic_write(log, header + readable(text))
     return rebuild(shrink(text, f".wolfpack/{log.relative_to(project.wp).as_posix()}", conf))
 
 

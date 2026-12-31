@@ -440,6 +440,15 @@ def _git_calls(ctx):
         yield cmd, sub, args, where
 
 
+def check_broken_chain(rule, ctx):
+    """A push of a receipt chain that is broken and that `wp chain --repair` can repair."""
+    if not any(sub == "push" for _, sub, _, _ in _git_calls(ctx)):
+        return None
+    from . import merging, receipts
+    ok, problem = receipts.verify_chain(ctx.project)
+    return None if ok or merging.plan_repair(ctx.project)[2] else problem
+
+
 def check_discard(rule, ctx):
     """git commands that throw away uncommitted work, which no commit can bring back. When git says that there
     is no such work, nothing can be lost and the command passes."""
@@ -772,6 +781,7 @@ CHECKS = {
     "rm-unclear": check_rm_unclear,
     "force-push": check_force_push,
     "ci-merge": check_ci_merge,
+    "broken-chain": check_broken_chain,
     "discard": check_discard,
     "discard-state": check_discard_state,
     "env-read": check_env_read,

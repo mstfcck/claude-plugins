@@ -2,6 +2,32 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-31
+
+Most of this makes sessions that work at the same time, each on a branch of its own, easier to merge. Run `/wolfpack:setup` once in each project: it adds a `.wolfpack/.gitattributes` file. Branches that you merge need that file too.
+
+### Added
+
+- `wp merge` finishes a merge of two branches. It merges Wolfpack's own files (the ledger, the events, the receipts, the decision and backlog lists) from both sides, adds up the counters, and says what does not fit together: a number that two branches made, or a slice whose file says "active" while nothing runs it. The new `.wolfpack/.gitattributes` avoids most of these conflicts in the first place.
+- `wp renumber S-200` gives a slice, a decision or a backlog item of your branch another number, with its files, tasks, reviews and receipts. It refuses a number that is already in `main`.
+- `wp chain --repair` puts edited or deleted receipts back from the git history. While the receipt chain is broken and can be repaired, Wolfpack stops a `git push` and tells Claude to repair it first.
+- `wp next --fix "<what>"` fixes a small review finding (P1) in the same slice before it is closed. It no longer needs a new slice.
+
+### Changed
+
+- In a project whose sessions use number ranges (`wp ids`), a new session on a branch now takes a free range by itself. New numbers also skip those on other branches that git knows. `wp ids off` turns the range off.
+- A fix for a blocking review now looks for the same problem in the whole slice, not only in the line that the review names. The builder says for each checklist item where it is met, and collects its questions so that you answer them once.
+- When you ask for the feedback report in your own words, a separate agent judges it, not the one that did the work.
+
+### Fixed
+
+- A commit in the middle of a slice no longer makes a finished review run again. Wolfpack counted its own records as a change of your product.
+- The feedback report shows up to 30 notes, not 10, and says so when it leaves out older ones.
+- A long output in one line, such as the JSON of an MCP tool, now shows its start and its end and says how much is missing. The full text in the log has a line for each value.
+- A command whose output is cut off, such as `wp slice done | head`, finishes its work and no longer reports an error.
+- A closed backlog item or a superseded decision that a merge brings back no longer counts as open.
+- Between a merge conflict and its solution, Wolfpack no longer overwrites its own half-merged ledger.
+
 ## [0.4.1] - 2026-12-27
 
 ### Fixed

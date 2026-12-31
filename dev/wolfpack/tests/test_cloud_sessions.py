@@ -96,6 +96,16 @@ class NotesTest(NextBase):
             self.assertEqual(self.report().count("- in the report"), 1)
             self.assertEqual(self.report().count("- local"), 1)
 
+    def test_no_note_leaves_the_report_without_a_word(self):
+        for i in range(15):
+            self.wp("feedback", "add", f"note {i}.")
+        self.assertIn("- note 0.", self.report())
+        for i in range(15, 32):
+            self.wp("feedback", "add", f"note {i}.")
+        self.assertIn("The oldest 2 are not shown", self.report())
+        self.assertNotIn("- note 1.", self.report())
+        self.assertEqual(sum(e.get("event") == "feedback_note" for e in store.read_jsonl(self.project.events)), 32)
+
     def test_a_reset_holds_in_a_new_clone(self):
         self.wp("feedback", "add", "old")
         store.event(self.project, "warn", rule="rule-of-old")

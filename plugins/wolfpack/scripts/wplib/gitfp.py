@@ -71,12 +71,13 @@ def snapshot(root):
 
 def changed_files(root, tree):
     """[(lines added + removed, paths)] between a snapshot tree and the working tree now, or None. A binary
-    file counts as 100 lines; a renamed file has its old and its new path."""
+    file counts as 100 lines; a renamed file has its old and its new path. Without .wolfpack/: a snapshot holds the
+    records of its commit, so a commit in the middle of a slice would count as a change of the product."""
     now = snapshot(root)
     if not tree or not now:
         return None
     try:
-        out = _git(root, "diff", "--numstat", "-z", tree, now).decode(errors="replace")
+        out = _git(root, "diff", "--numstat", "-z", tree, now, "--", ".", EXCLUDE).decode(errors="replace")
     except (RuntimeError, OSError, subprocess.TimeoutExpired):
         return None
     changes, rows = [], iter(out.split("\0"))

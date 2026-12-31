@@ -35,6 +35,7 @@ EVENTS = {"stall": "stall", "repeat": "repeat", "agent_block": "agent_block", "s
           "permission_prompt": "permission"}
 SLICE_ID = re.compile(r"^(S-\d+)\b")
 HEAVY = 2.0      # a run above this many times the median of its role and mode
+SHOWN = 30       # notes, and proposals, in the report (its template allows 120 lines)
 HINT_AT = 5      # `slice done` mentions the report from this many new signals
 
 
@@ -95,7 +96,7 @@ def collect(project, since=None):
         for step in snap.get("steps", []):
             if since and str(step.get("created", "")) < since:
                 continue
-            if step.get("mode") == "fix" and step.get("extra"):
+            if step.get("mode") == "fix" and step.get("extra") and not step.get("asked"):
                 add("fix_steps", sid)
             if step.get("rereview"):
                 add("rereviews", f"{sid} {step.get('mode')}")
@@ -211,6 +212,14 @@ def user_waits(project, since=None):
     return n, hours
 
 
+def _newest(items):
+    """The items as a list, the oldest first. Says how many it leaves out (not as an item: keep_notes reads those)."""
+    out = [f"- {t}" for t in items[-SHOWN:]]
+    if len(items) > SHOWN:
+        out.insert(0, f"The oldest {len(items) - SHOWN} are not shown; they are in .wolfpack/state/events.jsonl.")
+    return "\n".join(out)
+
+
 def render(project, since=None, today=""):
     found = collect(project, since)
     rows = sorted(found.items(), key=lambda kv: -kv[1]["count"])
@@ -238,7 +247,7 @@ def render(project, since=None, today=""):
         "summary": summary,
         "friction": "\n".join(lines) or "None recorded.",
         "heavy": "\n".join(f"- {h}" for h in heavy) or "None (or fewer than 3 runs per role).",
-        "notes": "\n".join(f"- {t}" for t in notes[-10:]) or "None (`wp feedback add \"<text>\"`).",
-        "proposals": "\n".join(f"- {t}" for t in proposals[-10:]) or "None (`/wolfpack:feedback` judges the report).",
+        "notes": _newest(notes) or "None (`wp feedback add \"<text>\"`).",
+        "proposals": _newest(proposals) or "None (`/wolfpack:feedback` judges the report).",
     }, log=f"{today} wolfpack: report written by `wp feedback`.")
     return text

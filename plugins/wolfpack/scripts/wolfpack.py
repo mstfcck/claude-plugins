@@ -21,12 +21,15 @@
   concept   add | remove | list            (concepts already explained to the user)
   seal      seal the product brief and switch to build mode
   migrate   bring state to the current schema; repair a damaged ledger
-  chain     verify the receipt hash chain
+  chain     verify the receipt hash chain; --repair puts edited or removed receipts back from the git history
+  merge     finish a merge of two branches in .wolfpack/, and say what does not fit together
+  renumber  give a slice, decision or backlog item of this branch another number
   stats     tokens and cache per role, from the run records (Stop and SubagentStop hooks)
 
 Exit codes: 0 done, 1 refused (the message says why), 2 usage error.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -44,7 +47,7 @@ if sys.version_info < (3, 11):  # before the wplib imports; keep this file reada
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wplib import fm, forms, friction, gitfp, memory, paths, profile, receipts, records, runs, store, tasks, upgrade  # noqa: E402
+from wplib import fm, forms, friction, gitfp, memory, merging, paths, profile, receipts, records, runs, store, tasks, upgrade  # noqa: E402
 
 PLACEHOLDERS = {".git", ".claude", ".gitkeep", ".DS_Store", ".wolfpack", ".idea", ".vscode"}
 REQUIRED_BRIEF = ["Problem", "Users", "Platforms", "MVP scope"]
@@ -63,8 +66,16 @@ def today():
 
 
 def say(*lines):
-    for line in lines:
-        print(line)
+    try:
+        for line in lines:
+            print(line)
+    except BrokenPipeError:
+        no_reader()
+
+
+def no_reader():
+    """The reader of the output is gone (`… | head`). The work must still finish, so the rest goes nowhere."""
+    os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 # --- project helpers -----------------------------------------------------------
@@ -188,10 +199,10 @@ def cmd_init(args):
         if not target.exists():
             shutil.copyfile(paths.TEMPLATES / name, target)
             created.append(name)
-    gi = project.wp / ".gitignore"
-    if not gi.exists():
-        shutil.copyfile(paths.TEMPLATES / "gitignore", gi)
-        created.append(".gitignore")
+    for name in upgrade.GIT_FILES:
+        if not (project.wp / name).exists():
+            shutil.copyfile(paths.TEMPLATES / name[1:], project.wp / name)
+            created.append(name)
     if project.initialized:
         say(f"already initialized ({store.load_ledger(project)['mode']} mode)"
             + (f"; added missing: {', '.join(created)}" if created else ""))
@@ -314,6 +325,12 @@ def cmd_ci(args):
                 errors.append(f"tests failed: `{test}` exited {run.returncode}")
         except subprocess.TimeoutExpired:
             errors.append(f"tests timed out after {args.timeout}s: `{test}`")
+    errors += [f"{p.relative_to(project.root).as_posix()} has conflict markers" for p in sorted(project.state.glob("*.json*"))
+               if merging.conflicted(p)]
+    twice = merging.doubles(project)
+    if twice:
+        warnings.append("made on more than one branch, so their records are mixed: " + ", ".join(sorted(twice)))
+    warnings += merging.differences(project)
     ledger = store.load_ledger(project)
     if ledger.get("active_slice"):
         warnings.append(f"slice {ledger['active_slice']} is still open: this change is not done by Wolfpack's checks")
@@ -407,7 +424,8 @@ def cmd_status(args):
         say(f"harness issues logged: {st['issues']}")
     ok, problem = receipts.verify_chain(project)
     if not ok:
-        say(f"receipt chain: BROKEN ({problem})")
+        say(f"receipt chain: BROKEN ({problem}); `wp chain --repair`")
+    say(*merging.differences(project))
     return 0
 
 
@@ -875,7 +893,7 @@ def diff_since_review(project, sid, lens, stat_only):
     """The change since the last review of this lens: what a re-review needs to read."""
     lens = lens.removeprefix("lens:")
     tree = None
-    for record in store.read_jsonl(project.receipts):
+    for record in receipts.read(project):
         if record.get("slice") == sid and record.get("check") == f"lens:{lens}" and record.get("tree"):
             tree = record["tree"]
     now = gitfp.snapshot(project.root)
@@ -883,8 +901,8 @@ def diff_since_review(project, sid, lens, stat_only):
         raise Refused(f"no recorded snapshot of the last {lens} review on {sid}; read the whole change "
                       f"(`diff {sid}`)")
     try:
-        stat = gitfp._git(project.root, "diff", "--stat", tree, now).decode(errors="replace")
-        body = b"" if stat_only else gitfp._git(project.root, "diff", tree, now)
+        stat = gitfp._git(project.root, "diff", "--stat", tree, now, "--", ".", gitfp.EXCLUDE).decode(errors="replace")
+        body = b"" if stat_only else gitfp._git(project.root, "diff", tree, now, "--", ".", gitfp.EXCLUDE)
     except RuntimeError as exc:
         raise Refused(f"git failed: {exc}")
     say(f"since the last {lens} review of {sid} .. working tree (excluding .wolfpack/)")
@@ -1318,7 +1336,7 @@ def builder_step(project, sid, i, steps, snap, redo, cont=False):
                     return ask_user(sid, f"checks still fail after {rounds} rounds: {', '.join(left)}")
                 repeated = [n for n, f in (snap.get("failures") or {}).items() if f.get("count", 0) >= 2]
                 last = {}
-                for r in store.read_jsonl(project.receipts):
+                for r in receipts.read(project):
                     if r.get("slice") == sid and r.get("log"):
                         last[r["check"]] = r
                 logs = [f".wolfpack/{r['log']}: the failing output of {name}" for name, r in last.items() if name in left]
@@ -1504,10 +1522,33 @@ def advance(project, sid, redo, cont=False):
         return None
     if left:
         return ask_user(sid, "checks without a passing receipt: " + ", ".join(receipts.label(o) for o in left))
+    small = with_p1(project, sid)
+    if small:
+        say(f"P1 findings in {', '.join(small)}: a small one can be fixed in this slice, before `slice done`, with "
+            "`wp next --fix \"<finding>\"`; the rest go to the backlog.")
     say(f"{sid}: every step and check is done.",
         f"Run `wp slice done {sid}`, give the user the hand-off (what changed in their words, the evidence, decisions, "
         "P1 items found), and suggest a new thread for the next slice: it starts with a small context.")
     return 0
+
+
+def with_p1(project, sid):
+    """The slice's reviews that have a P1 finding."""
+    return [f".wolfpack/reviews/{p.name}" for p in sorted((project.wp / "reviews").glob(f"{sid}-*.md"))
+            if re.search(r"^\s*\d+\.\s+P1\b", p.read_text(encoding="utf-8"), re.M)]
+
+
+def add_fix(project, sid, what):
+    """`next --fix`: one more fix step in a slice whose steps are all done. Its checks run again after it; a review
+    runs again only when the fix is too large to carry it (receipts.carried)."""
+    with store.ledger_tx(project) as ledger:
+        snap = ledger["slices"][sid]
+        waiting = [s["task"] for s in snap.get("steps", []) if s["status"] not in ("done", "partial")]
+        if waiting:
+            raise Refused(f"{', '.join(waiting)} of {sid} is not done yet; run `wp next` until every step is, then add the fix")
+        snap["steps"] = snap.get("steps", []) + tasks.number(snap, sid, [{
+            "role": "builder", "mode": "fix", "extra": True, "asked": True, "objective": f"Fix this, and nothing else: {what}",
+            "read": [f"{p}: the review findings" for p in with_p1(project, sid)]}])
 
 
 def next_without_slice(project, ledger):
@@ -1556,6 +1597,8 @@ def cmd_next(args):
     if not sid:
         if args.redo or args.cont:
             say("nothing to redo or continue: no slice is active.")
+        if args.fix:
+            raise Refused("no slice is active. A finished slice stays closed: create a new one for the fix")
         return next_without_slice(project, ledger)
     fields, body, _ = read_slice(project, sid)
     if fields.get("status") == "awaiting-user":
@@ -1574,6 +1617,8 @@ def cmd_next(args):
             s = led["slices"][sid]
             s["steps"] = tasks.number(s, sid, tasks.plan(touches_of(fields), s["checks"],
                                                          acceptance=bool(acceptance_of(body))))
+    if args.fix:
+        add_fix(project, sid, args.fix)
     for _ in range(12):
         result = advance(project, sid, args.redo, args.cont)
         if result is not None:
@@ -1695,7 +1740,7 @@ def cmd_ids(args):
         raise Refused(f"the range starts at {step}, {2 * step}, {3 * step}, …; or `off`")
     if args.start:
         with store.ledger_tx(project) as ledger:
-            ledger["ids_from"] = None if args.start == "off" else int(args.start)
+            ledger["ids_from"] = False if args.start == "off" else int(args.start)  # False: no range on its own either
     start = store.load_ledger(project).get("ids_from")
     say(f"new slices, decisions and backlog items of this checkout get the numbers {start} to {start + step - 1}"
         if start else "no range: new numbers count on from the highest one")
@@ -1983,6 +2028,8 @@ def recover(project):
     for tmp in [*project.state.glob(".*.tmp"), *project.logs.glob(".*.tmp")]:
         tmp.unlink()
         fixed.append(f"removed {tmp.name}")
+    if store.in_conflict(project):  # `wp merge` has both sides; the events would give less
+        return fixed
     try:
         json.loads(project.ledger.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -2037,9 +2084,54 @@ def cmd_migrate(args):
     return 0
 
 
+def cmd_merge(args):
+    """Finish a merge in .wolfpack/. Safe to repeat, and useful after a merge without a conflict too."""
+    project = project_of(args)
+    need_init(project)
+    done, left, notes = merging.finish(project)
+    if done:
+        say("merged and staged: " + ", ".join(done))
+    say(*(f"note: {n}" for n in notes))
+    if left:
+        say("merge these by hand, then `git add` them:", *(f"  .wolfpack/{rel}" for rel in left))
+    problems = merging.differences(project)
+    ok, problem = receipts.verify_chain(project)
+    if not ok:
+        problems.append(f"receipt chain broken ({problem}): run `wp chain --repair`")
+    problems += [f"{rid} was made more than once ({'; '.join(titles)}). If one of them is not in main yet: `git merge --abort` "
+                 f"when the merge is still open, then `wp renumber {rid}` on its branch, commit, and merge again. "
+                 "If all are in main, they stay mixed"
+                 for rid, titles in sorted(merging.doubles(project).items())]
+    say(*(f"problem: {p}" for p in problems))
+    if not (left or problems):
+        say(".wolfpack/ fits together" + ("; commit the merge" if done else ""))
+    return 1 if left or not ok else 0
+
+
+def cmd_renumber(args):
+    project = project_of(args)
+    need_init(project)
+    new, named = merging.renumber(project, args.old, args.new)
+    if new.startswith("S-"):
+        with store.ledger_tx(project) as ledger:
+            snap = ledger["slices"].get(new)
+            if snap and snap.get("checks"):
+                snap["checks_hash"] = checks_hash(snap["checks"])
+    say(f"{args.old} is now {new}, with its files, tasks, reviews and receipts. Commit `.wolfpack/` before you merge.")
+    if named:
+        say(f"these files still name {args.old}; change them if they mean this record: " + ", ".join(named[:10]))
+    return 0
+
+
 def cmd_chain(args):
     project = project_of(args)
     need_init(project)
+    if args.repair:
+        back, problem = merging.repair_chain(project)
+        if problem:
+            raise Refused(f"cannot repair the receipt chain: {problem}")
+        say(f"put back {len(back)} receipt(s): " + ", ".join(f"{r['slice']} {r['check']}" for r in back)
+            if back else "nothing to repair")
     ok, problem = receipts.verify_chain(project)
     say("receipt chain intact" if ok else f"receipt chain BROKEN: {problem}")
     return 0 if ok else 1
@@ -2194,6 +2286,7 @@ def parser():
     p.add_argument("--redo", action="store_true", help="after the user answered: write the open task again")
     p.add_argument("--continue", dest="cont", action="store_true",
                    help="the builder ended without a report: continue its work in a new step")
+    p.add_argument("--fix", metavar="WHAT", help="every step is done: fix a small finding in the same slice")
     p.set_defaults(func=cmd_next)
 
     p = sub.add_parser("research")
@@ -2318,7 +2411,14 @@ def parser():
                    help="seal although the challenger said NO-GO or NEEDS-RESEARCH; the user's own words")
     p.set_defaults(func=cmd_seal)
     sub.add_parser("migrate").set_defaults(func=cmd_migrate)
-    sub.add_parser("chain").set_defaults(func=cmd_chain)
+    p = sub.add_parser("chain")
+    p.add_argument("--repair", action="store_true", help="put edited or removed receipts back from the git history")
+    p.set_defaults(func=cmd_chain)
+    sub.add_parser("merge").set_defaults(func=cmd_merge)
+    p = sub.add_parser("renumber")
+    p.add_argument("old", metavar="S-NNN|D-NNN|B-NNN")
+    p.add_argument("new", nargs="?", help="default: the next free number")
+    p.set_defaults(func=cmd_renumber)
     p = sub.add_parser("stats")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_stats)
@@ -2353,7 +2453,15 @@ def main(argv=None):
             raise Refused(upgrade.newer_note(project_of(args)) + "; nothing was changed")
         if args.command not in {*READ_ONLY, "setup"} and upgrade.old_line(project_of(args)):
             raise Refused(upgrade.OLD_NOTE)
-        return args.func(args)
+        if args.command not in {*READ_ONLY, "merge"} and store.in_conflict(project_of(args)):
+            raise Refused(".wolfpack/ is in the middle of a merge: run `wp merge` first")
+        code = args.func(args)
+        with contextlib.suppress(ValueError):  # a closed stdout has nothing to flush
+            sys.stdout.flush()  # here, not at exit: a reader that is gone must not look like a failure
+        return code
+    except BrokenPipeError:  # only commands that print a file or JSON get here; say() goes on by itself
+        no_reader()
+        return 0
     except (Refused, records.Refused) as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 1
