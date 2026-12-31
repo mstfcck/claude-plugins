@@ -85,23 +85,34 @@ def parse(path, max_bytes=50_000_000):
             "tools": dict(tools.most_common(8)), "image_reads": sum(1 for r in reads if IMAGE.search(r))}
 
 
-# $ per million tokens: (input, output, cache read). From the claude-api skill's model table (cached 2026-11-03).
-# TODO(pilot): cache writes are taken as 1.25x input (5-minute cache), and Haiku 5.5's cache read as 0.1x input;
-# both are assumptions. Refresh this table when prices change.
-PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20), "claude-sonnet-5-5": (2.0, 10.0, 0.10),
-          "claude-haiku-5-5": (0.10, 0.50, 0.01)}
-ASSUMED = "claude-sonnet-5-5"  # the agents' default model
+# $ per million tokens: (input, output, cache read). From platform.claude.com/docs/en/about-claude/pricing
+# (read 2026-12-31). Newest first in each family: a version that is not listed costs as the newest of its family.
+# TODO(pilot): cache writes are taken as 1.25x input (5-minute cache), and Haiku 5.5 as a prompt up to 100,000
+# tokens (a longer one costs 5x). Refresh this table when prices change.
+PRICES = {"claude-fable-5-2": (8.0, 40.0, 0.20), "claude-fable-5-1": (10.0, 50.0, 0.25),
+          "claude-opus-5-6": (4.0, 20.0, 0.20), "claude-opus-5-5": (4.0, 20.0, 0.20),
+          "claude-sonnet-5-6": (2.0, 10.0, 0.10), "claude-sonnet-5-5": (2.0, 10.0, 0.10),
+          "claude-haiku-5-5": (0.10, 0.50, 0.01), "claude-haiku-4-5": (1.0, 5.0, 0.10)}
+ASSUMED = "claude-sonnet-5-6"  # the agents' default model
+
+
+def price_key(model):
+    """(the row of PRICES for a model, whether it is a guess)."""
+    key = next((k for k in PRICES if model.startswith(k)), None)
+    if key:
+        return key, False
+    family = next((k for k in PRICES if k.split("-")[1] in model), None)
+    return family or ASSUMED, True
 
 
 def cost(rec):
     """(estimated $ of a run, whether the price was assumed). Cache reads are cheap, so raw token totals
     overstate cost; this weights each kind by its price."""
-    model = str(rec.get("model") or "")
-    key = next((k for k in PRICES if model.startswith(k)), None)
-    inp, out, read = PRICES[key or ASSUMED]
+    key, assumed = price_key(str(rec.get("model") or ""))
+    inp, out, read = PRICES[key]
     usd = (int(rec.get("input") or 0) * inp + int(rec.get("cache_write") or 0) * inp * 1.25
            + int(rec.get("cache_read") or 0) * read + int(rec.get("output") or 0) * out) / 1e6
-    return usd, key is None
+    return usd, assumed
 
 
 def record(project, role, transcript, run_id, **extra):
