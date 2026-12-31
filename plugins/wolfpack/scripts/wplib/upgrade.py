@@ -13,6 +13,7 @@ from . import fm, forms, paths, profile, store
 
 FORMS = {"brief.md": "brief", "profile.md": "profile", "decisions.md": "decisions", "backlog.md": "backlog"}
 FILES = ["memory.md", "lessons.md"]
+GIT_FILES = [".gitignore", ".gitattributes"]  # templates without the dot
 DIRS = ["slices", "decisions", "backlog", "tasks", "reports", "research", "reviews", "notes", "archive",
         "state/logs"]
 
@@ -131,12 +132,13 @@ def plan(project):
         if not project.file(name).exists():
             writes[name] = (paths.TEMPLATES / name).read_text(encoding="utf-8")
             added.append(f"{name}: new file")
-    have = _read(project.wp / ".gitignore") or ""
-    want = (paths.TEMPLATES / "gitignore").read_text(encoding="utf-8").splitlines()
-    lines = [l for l in want if l.strip() and l not in [h.lstrip("# ") for h in have.splitlines()]]
-    if lines:
-        writes[".gitignore"] = (have.rstrip("\n") + "\n" if have.strip() else "") + "\n".join(lines) + "\n"
-        added.append(".gitignore: " + ", ".join(lines))
+    for name in GIT_FILES:
+        have = _read(project.wp / name) or ""
+        want = (paths.TEMPLATES / name[1:]).read_text(encoding="utf-8").splitlines()
+        lines = [l for l in want if l.strip() and l not in [h.lstrip("# ") for h in have.splitlines()]]
+        if lines:
+            writes[name] = (have.rstrip("\n") + "\n" if have.strip() else "") + "\n".join(lines) + "\n"
+            added.append(f"{name}: " + ", ".join(lines))
     for path in sorted((project.wp / "archive" / "reports").glob("*.md")):  # copies made until 0.2.1
         rel, text = f"archive/reports/{path.name}", _read(path) or ""
         new = moved(text, f".wolfpack/{rel}")

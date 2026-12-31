@@ -16,7 +16,7 @@ Goal: the problem is gone for the right reason, a test keeps it gone, and the re
 ## 3. Fix
 
 - Keep the regression test from step 1. Make the smallest change that fixes the cause. No refactoring around it: propose that as a P1 in the report.
-- For review findings: fix the BLOCK findings, and the small P1 findings in the change in the same pass; the rest go into the report's Found table.
+- For review findings: for each BLOCK, check the whole slice diff for the same criterion, not only the cited line, and name each place you checked in the report. Fix the BLOCK findings, and the small P1 findings in the change in the same pass; the rest go into the report's Found table.
 - Run the whole relevant test suite, not only the new test.
 
 ## 4. Report

@@ -17,7 +17,7 @@ Goal: the task's acceptance criteria hold in working code, proven by tests that 
 
 ## 3. Self-check
 
-Go through each light checklist in this task's `## How` and fix what fails. The usual misses:
+Go through each light checklist in this task's `## How` and fix what fails. For each item that applies, put one line in the report: met (`file:line` or test) or P1. The usual misses:
 
 - **Security:** validate input on the server; parameterized queries; authorization on every request; no secrets in code or logs; slow salted password hashes (Argon2id, scrypt, bcrypt).
 - **Privacy:** collect only what the feature needs; a deletion path; no personal data in logs or analytics.
@@ -26,7 +26,7 @@ Go through each light checklist in this task's `## How` and fix what fails. The 
 
 ## 4. Prove it
 
-Run the project's tests (the commands in `## Done when`) and read the result. On a failure, fix the cause and run them again. The same failure twice: stop, test your assumption (read the failing path, reproduce it alone, ask whether the test is right), and report `blocked` with what you found. When the test and the code disagree about what is correct, it is a question for the user: status `needs-user`.
+Run the project's tests (the commands in `## Done when`) and read the result. On a failure, fix the cause and run them again. The same failure twice: stop, test your assumption (read the failing path, reproduce it alone, ask whether the test is right), and report `blocked` with what you found. When the test and the code disagree about what is correct, it is a question for the user: status `needs-user`. Before that, finish what does not depend on the answer, and list every open question you foresee.
 
 ## 5. Run it
 

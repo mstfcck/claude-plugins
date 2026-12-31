@@ -100,6 +100,14 @@ def _read_json(path):
     return data if isinstance(data, dict) else None
 
 
+def in_conflict(project):
+    """True while the ledger holds the conflict markers of a merge."""
+    try:
+        return "\n>>>>>>> " in project.ledger.read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
 def _split(ledger):
     """(the committed part, the session part) of a ledger."""
     work = {k: v for k, v in ledger.items() if k not in SESSION_KEYS}
@@ -132,7 +140,9 @@ def save_ledger(project, ledger):
     """Write each part only when it changed, so a session alone never touches the committed file."""
     work, session = _split(json.loads(json.dumps(ledger)))
     old = _read_json(project.ledger)
-    if old is None or _split({**DEFAULT_LEDGER, **old})[0] != work:
+    if old is None and in_conflict(project):
+        pass  # `wp merge` writes it; a hook must not replace a half-merged ledger with an empty one
+    elif old is None or _split({**DEFAULT_LEDGER, **old})[0] != work:
         atomic_write(project.ledger, json.dumps(work, indent=2, sort_keys=True) + "\n")
     if _read_json(project.session) != session:
         atomic_write(project.session, json.dumps(session, indent=2, sort_keys=True) + "\n")

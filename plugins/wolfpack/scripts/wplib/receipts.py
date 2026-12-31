@@ -30,6 +30,22 @@ def _line_hash(line):
     return hashlib.sha256(line.encode("utf-8")).hexdigest()
 
 
+def read(project):
+    """The receipts as they count now. After `wp renumber`, those of the renumbered slice carry its new number (the
+    signed lines keep the old one). Where a repair left an edited copy next to its original, the original counts."""
+    changes = [e for e in store.read_jsonl(project.events) if e.get("event") == "renumber"]
+    seen = set()
+    for record in store.read_jsonl(project.receipts):
+        run = record.get("run_id")
+        if run in seen:
+            continue
+        seen.add(run)
+        for change in changes:
+            if run in change.get("runs", []):
+                record = json.loads(re.sub(rf"\b{re.escape(change['old'])}\b", change["new"], json.dumps(record)))
+        yield record
+
+
 def _last_line(path):
     try:
         lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -67,7 +83,9 @@ def append(project, slice_id, check, verdict, fingerprint, plugin_version, **ext
                   "fingerprint": fingerprint, "plugin_version": plugin_version, "ts": store.now(),
                   "prev": _line_hash(last) if last else None, **extra}
         others = [h for h in _open_ends(project.receipts) if h != record["prev"]]
-        if others:  # the first receipt after a merge closes the ends of both branches
+        # The first receipt after a merge closes the ends of both branches. Not in a broken chain: an edited line is
+        # an open end too, and to name it would make its repair harder.
+        if others and verify_chain(project)[0]:
             record["merges"] = others
         store.append_jsonl(project.receipts, record)
     return record
@@ -96,7 +114,7 @@ def latest(project, slice_id, fingerprint):
     """Latest receipt per check for this slice. Receipts for another fingerprint are stale,
     except WAIVED, which the user gave for the check, not for one version of the code."""
     found = {}
-    for record in store.read_jsonl(project.receipts):
+    for record in read(project):
         if record.get("slice") != slice_id:
             continue
         if record.get("verdict") != "WAIVED" and record.get("fingerprint") != fingerprint:
@@ -117,7 +135,7 @@ def carried(project, slice_id, checks, fingerprint):
     from . import gitfp, profile
     have = latest(project, slice_id, fingerprint)
     last = {}
-    for record in store.read_jsonl(project.receipts):
+    for record in read(project):
         if record.get("slice") == slice_id:
             last[record["check"]] = record
     out, prof = {}, None
@@ -186,7 +204,7 @@ def label(o):
 def outstanding(project, slice_id, checks, fingerprint):
     """Checks without a satisfying receipt on the current code, with the latest verdict if any.
     A STALE check names the files changed since its last receipt, when the receipt has a snapshot."""
-    mine = [r for r in store.read_jsonl(project.receipts) if r.get("slice") == slice_id]
+    mine = [r for r in read(project) if r.get("slice") == slice_id]
     out, carry = [], None
     for check in checks:
         fp = check_fingerprint(project, check, fingerprint)

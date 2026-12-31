@@ -9,8 +9,10 @@ Read this when the work runs in more than one session, or when code must follow 
 
 ## Sessions on branches of their own
 
-- Sessions that start from the same `main` would all make the same next S-, D- and B-number. Give each one a range before it creates anything: `wp ids 200` in the first, `wp ids 300` in the second. The range holds for that checkout only; `wp ids off` ends it. Choose hundreds that no open branch uses.
-- When a merge stops on `state/receipts.jsonl` or `state/events.jsonl`, keep the lines of both sides, one side after the other, unchanged. The receipt chain accepts that.
+- Sessions that start from the same `main` would all make the same next S-, D- and B-number. Give each one a range before it creates anything: `wp ids 200` in the first, `wp ids 300` in the second. The range holds for that checkout only; `wp ids off` ends it. Choose hundreds that no open branch uses. Once a project uses ranges, a new checkout on a branch takes a free one by itself.
+- Merge `main` into your branch in the checkout, not with the button on GitHub, then run `wp merge`, also when git reports no conflict. It merges the state files and the lists from both sides, stages them, and names what does not fit together. You merge only the files it leaves. Then commit.
+- Two branches made the same number: `wp renumber S-NNN` on the branch that is not in `main` yet, before the merge (`git merge --abort` first when it is open). It works for D- and B-numbers too. Never rename a slice by hand or with a script: receipts are signed.
+- The receipt chain is broken: `wp chain --repair` puts the original receipts back from the git history.
 
 ## Who owns a slice
 

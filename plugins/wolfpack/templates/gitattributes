@@ -1,0 +1,4 @@
+state/*.jsonl merge=union
+decisions.md merge=union
+backlog.md merge=union
+archive/backlog-*.md merge=union
