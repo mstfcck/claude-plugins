@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2026-12-31
+
+### Fixed
+
+- The feedback report counts the higher price of Haiku 5.5 for prompts over 100,000 tokens (5 times as much). Before, long research runs looked too cheap. Runs that were recorded before this version keep their old, lower figure.
+
 ## [0.5.1] - 2026-12-31
 
 ### Fixed
