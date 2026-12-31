@@ -18,6 +18,8 @@ from wplib import fm, merging, receipts, records, store  # noqa: E402
 class BranchBase(NextBase):
     def setUp(self):
         super().setUp()
+        for key, value in (("name", "t"), ("email", "t@example.invalid")):  # CI has no git identity
+            git(self.root, "config", f"user.{key}", value)
         self.commit("chore: start")
         self.main = self.out("rev-parse", "--abbrev-ref", "HEAD").strip()
         if self.main != "main":
