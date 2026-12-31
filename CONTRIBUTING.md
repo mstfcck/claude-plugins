@@ -2,6 +2,8 @@
 
 Needs Python 3.11 or newer, git, `make` and Claude Code. The scripts use only Python's standard library.
 
+The dev container in `.devcontainer/` has all of it, with the oldest and the newest Python that we support: `make check` uses the newest, `make check PY=python3.11` the oldest.
+
 ## Commands
 
 `make` lists them. `make <verb>` works on every plugin, and `make <verb>-<plugin>` on one:
