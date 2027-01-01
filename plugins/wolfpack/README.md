@@ -12,7 +12,7 @@ Needs a complete Python 3.11 or newer as `python3`, and git. On an older Python,
 claude plugin install wolfpack --marketplace mstfcck/claude-plugins
 ```
 
-Then, in a project, run `/wolfpack:setup`. In an empty folder it starts with your idea; in an existing repository it reads the code and proposes how deep each discipline goes. It writes only to `.wolfpack/`; your own files and structure stay as they are. `/wolfpack:idea`, `/wolfpack:next`, `/wolfpack:status` and `/wolfpack:learn` are shortcuts. `/wolfpack:feedback` shows where Wolfpack itself got stuck in your project and proposes changes to Wolfpack, from recorded counts (see `wolfpack.py feedback`).
+Then, in a project, run `/wolfpack:setup`. In an empty folder it starts with your idea; in an existing repository it reads the code and proposes how deep each discipline goes. It also looks for the tools that your project needs, such as Node, pnpm or Java: it shows you what is missing and why, and installs it only after your yes. In a dev container it adds the same installs to `.devcontainer/`, so that a rebuild keeps them. Apart from that it writes only to `.wolfpack/`; your own files and structure stay as they are. `/wolfpack:idea`, `/wolfpack:next`, `/wolfpack:status` and `/wolfpack:learn` are shortcuts. `/wolfpack:feedback` shows where Wolfpack itself got stuck in your project and proposes changes to Wolfpack, from recorded counts (see `wolfpack.py feedback`).
 
 ## Updates
 

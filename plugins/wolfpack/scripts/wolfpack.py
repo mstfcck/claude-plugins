@@ -3,6 +3,7 @@
 
   init      create .wolfpack/ (mode: discover for an empty folder, build otherwise); --ci adds a PR workflow
   setup     set the project up, or bring .wolfpack/ to the installed version (adds only; safe to repeat)
+  tools     what this project needs on this computer, and what is missing; installs nothing
   ci        what a pull request must pass: tests, the receipt chain, the profile, the templates
   status    where the work stands
   profile   the discipline matrix as the plugin reads it; --check lists what is wrong
@@ -50,7 +51,7 @@ try:
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-    from wplib import fm, forms, friction, gitfp, live, memory, merging, paths, profile, receipts, records, runs, store, tasks, upgrade
+    from wplib import fm, forms, friction, gitfp, live, memory, merging, paths, profile, receipts, records, runs, store, tasks, tools, upgrade
 except ImportError as exc:  # a Python without its whole standard library
     if __name__ != "__main__":
         raise  # the hook imports this file, and handles the error itself
@@ -61,7 +62,7 @@ except ImportError as exc:  # a Python without its whole standard library
 PLACEHOLDERS = {".git", ".claude", ".gitkeep", ".DS_Store", ".wolfpack", ".idea", ".vscode"}
 REQUIRED_BRIEF = ["Problem", "Users", "Platforms", "MVP scope"]
 STATUSES = ["planned", "active", "awaiting-user", "done", "dropped"]
-READ_ONLY = {"status", "stats", "live", "chain", "diff", "lint", "ci"}  # these run on state from a newer Wolfpack
+READ_ONLY = {"status", "tools", "stats", "live", "chain", "diff", "lint", "ci"}  # these run on state from a newer Wolfpack
 OUTPUT_TAIL = 15
 SLICE_CRITERIA = 5  # above this, `slice new` suggests a split (a size hint, not a rule)
 
@@ -254,6 +255,21 @@ def cmd_setup(args):
         say("needs a judgement (nothing was changed for these):", *(f"  {l}" for l in left))
     elif not added:
         say(".wolfpack/ already follows this version")
+    return 0
+
+
+def cmd_tools(args):
+    project = project_of(args)
+    rows = tools.report(project)
+    say(*(f"{status}: {name} ({detail})" for status, name, detail in rows))
+    if all(status == "ok" for status, _, _ in rows):
+        return 0
+    config = tools.devcontainer(project)
+    if config:
+        say(f"dev container: {config}. Add there what you install, or a rebuild loses it")
+    elif tools.in_container():
+        say("this is a container, and the project has no .devcontainer: a rebuild loses what you install. Tell the user")
+    say("Nothing was installed. Show the user the list and ask before you install (adapt playbook, Tools)")
     return 0
 
 
@@ -2252,6 +2268,9 @@ def parser():
     p.add_argument("--convert", action="store_true",
                    help="the user agreed to move state of the version line before 0.1.0 to this one")
     p.set_defaults(func=cmd_setup)
+
+    p = sub.add_parser("tools", help="what this project needs on this computer, and what is missing")
+    p.set_defaults(func=cmd_tools)
 
     p = sub.add_parser("ids", help="the number range of this checkout, for sessions that work at the same time")
     p.add_argument("start", nargs="?", help="100, 200, …; `off`: count on from the highest number")
