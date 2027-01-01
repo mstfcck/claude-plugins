@@ -86,7 +86,7 @@ class BacklogTest(HookBase):
         self.assertEqual(forms.check(index.read_text(), ".wolfpack/backlog.md"), [])
         self.wp("backlog", "close", "B-002", "--status", "done", "--note", "fixed in S-003")
         self.assertNotIn("B-002", index.read_text())
-        archive = self.project.wp / "archive" / "backlog-2026.md"
+        archive = self.project.wp / "archive" / f"backlog-{store.now()[:4]}.md"
         self.assertIn("| B-002 | P1 | Percent codes \\| wrong | done |", archive.read_text())
         self.assertIn("status: done", (self.project.wp / "archive" / "backlog" / "B-002.md").read_text())
         self.assertIn("WELCOME10", self.wp("backlog", "show", "B-002"))  # archived detail still readable

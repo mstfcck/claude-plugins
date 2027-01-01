@@ -25,6 +25,7 @@
   merge     finish a merge of two branches in .wolfpack/, and say what does not fit together
   renumber  give a slice, decision or backlog item of this branch another number
   stats     tokens and cache per role, from the run records (Stop and SubagentStop hooks)
+  live      what runs now and what it cost, as text; --page serves it as a page that updates itself, --stop ends it
 
 Exit codes: 0 done, 1 refused (the message says why), 2 usage error.
 """
@@ -47,12 +48,12 @@ if sys.version_info < (3, 11):  # before the wplib imports; keep this file reada
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wplib import fm, forms, friction, gitfp, memory, merging, paths, profile, receipts, records, runs, store, tasks, upgrade  # noqa: E402
+from wplib import fm, forms, friction, gitfp, live, memory, merging, paths, profile, receipts, records, runs, store, tasks, upgrade  # noqa: E402
 
 PLACEHOLDERS = {".git", ".claude", ".gitkeep", ".DS_Store", ".wolfpack", ".idea", ".vscode"}
 REQUIRED_BRIEF = ["Problem", "Users", "Platforms", "MVP scope"]
 STATUSES = ["planned", "active", "awaiting-user", "done", "dropped"]
-READ_ONLY = {"status", "stats", "chain", "diff", "lint", "ci"}  # these run on state from a newer Wolfpack
+READ_ONLY = {"status", "stats", "live", "chain", "diff", "lint", "ci"}  # these run on state from a newer Wolfpack
 OUTPUT_TAIL = 15
 SLICE_CRITERIA = 5  # above this, `slice new` suggests a split (a size hint, not a rule)
 
@@ -2163,6 +2164,33 @@ def cmd_stats(args):
     return 0
 
 
+def cmd_live(args):
+    """What Wolfpack does now: text for the chat, or a page in the browser. No model, and no change to the records."""
+    project = project_of(args)
+    if not project.initialized:
+        say(f"Wolfpack is not set up in {project.root} (no .wolfpack/).")
+        return 0
+    try:
+        if args.serve:
+            live.serve(project, args.host, args.port)
+        elif args.stop:
+            say("the page is stopped" if live.stop(project) else "no page is served for this project")
+        elif args.page:
+            link, was = live.start(project, Path(__file__).resolve(), args.host, args.port)
+            say(f"{'The page is open already' if was else 'The page is ready'}: {link}",
+                "It updates itself, costs no tokens, and ends two hours after the last browser window with it is closed.")
+            if args.host not in (None, "127.0.0.1", "localhost", "::1"):
+                say("Everyone on your network who has the link can read it. Do not put it on the internet.")
+            else:
+                say("It opens only on the computer where this session runs. In a container or on another computer, "
+                    "forward the port, or read README.md, \"Live view\".")
+        else:
+            say(live.text(live.snapshot(project)))
+    except OSError as exc:
+        raise Refused(str(exc)) from exc
+    return 0
+
+
 NOTE_MAX = 1000  # characters kept of a `feedback add` note or proposal
 
 
@@ -2422,6 +2450,15 @@ def parser():
     p = sub.add_parser("stats")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_stats)
+
+    p = sub.add_parser("live", help="what runs now and what it cost, as text or as a page (no model)")
+    what = p.add_mutually_exclusive_group()
+    what.add_argument("--page", action="store_true", help="serve it as a page that updates itself, and print the link")
+    what.add_argument("--stop", action="store_true", help="end the page")
+    what.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--host", help="the address to serve on (default: 127.0.0.1, this computer only)")
+    p.add_argument("--port", type=int, help=f"default: the first free one from {live.PORT}")
+    p.set_defaults(func=cmd_live)
 
     p = sub.add_parser("feedback", help="where Wolfpack got stuck: .wolfpack/feedback.md (no model)")
     p.add_argument("action", nargs="?", choices=["report", "add", "propose", "reset"], default="report")

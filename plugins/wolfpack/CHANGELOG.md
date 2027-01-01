@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2027-01-01
+
+### Added
+
+- `/wolfpack-live` shows in the chat what Wolfpack does now: the agents at work, the steps and checks of each open slice, a question that waits for you, the cost by role, and where work got stuck. It uses no tokens and also works from the Claude app over Remote Control.
+- `/wolfpack-live page` opens the same as a page in your browser that updates itself. It is open only on the computer where the session runs, and only with its link; the README says how to reach it in a container.
+
 ## [0.5.2] - 2026-12-31
 
 ### Fixed
