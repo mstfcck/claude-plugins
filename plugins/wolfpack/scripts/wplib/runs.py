@@ -8,6 +8,7 @@ Tokens come from the `usage` of each assistant message. Claude Code can log one 
 lines (one per content block) with the same id; each message counts once, with its last usage.
 `first_*` fields describe the first model call of the run: its context is the start load of an
 agent, and its cache read shows whether the agent's fixed prefix was cached by an earlier run.
+`long` holds the tokens of the calls whose prompt was over LONG_PROMPT, which some models price higher.
 
 TODO(pilot): check the transcript fields against a live run; the field names below are the ones
 Claude Code wrote in 2026-12 (`message.usage`, `message.model`, `tool_use` blocks).
@@ -21,6 +22,7 @@ from pathlib import Path
 from . import store
 
 USAGE = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+LONG_PROMPT = 100_000  # tokens, cache reads and writes included
 ROUTER = "wolfpack"
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp)$", re.I)  # a Read of one costs much more than text
 
@@ -28,6 +30,11 @@ IMAGE = re.compile(r"\.(png|jpe?g|gif|webp)$", re.I)  # a Read of one costs much
 def _skill_name(block):
     value = (block.get("input") or {}).get("skill") or (block.get("input") or {}).get("command") or ""
     return str(value).lstrip("/").split(":")[-1].strip()
+
+
+def _named(tokens):
+    return {"input": tokens["input_tokens"], "output": tokens["output_tokens"],
+            "cache_read": tokens["cache_read_input_tokens"], "cache_write": tokens["cache_creation_input_tokens"]}
 
 
 def parse(path, max_bytes=50_000_000):
@@ -67,19 +74,19 @@ def parse(path, max_bytes=50_000_000):
                 router = True
             elif block.get("name") == "Read":
                 reads.append(str((block.get("input") or {}).get("file_path", "")))
-    totals = {k: 0 for k in USAGE}
+    totals, long = {k: 0 for k in USAGE}, {k: 0 for k in USAGE}
     peak, first = 0, None
     for key in order:
         usage = messages.get(key) or {}
+        context = sum(int(usage.get(k) or 0) for k in USAGE if k != "output_tokens")
         for k in USAGE:
             totals[k] += int(usage.get(k) or 0)
-        context = sum(int(usage.get(k) or 0) for k in USAGE if k != "output_tokens")
+            long[k] += int(usage.get(k) or 0) if context > LONG_PROMPT else 0
         peak = max(peak, context)
         if first is None and usage:
             first = {"context": context, "cache_read": int(usage.get("cache_read_input_tokens") or 0)}
     return {"model": models[-1] if models else None, "calls": len(order),
-            "input": totals["input_tokens"], "output": totals["output_tokens"],
-            "cache_read": totals["cache_read_input_tokens"], "cache_write": totals["cache_creation_input_tokens"],
+            **_named(totals), **({"long": _named(long)} if any(long.values()) else {}),
             "peak_context": peak, "first_context": (first or {}).get("context", 0),
             "first_cache_read": (first or {}).get("cache_read", 0), "router_loaded": router, "reads": reads,
             "tools": dict(tools.most_common(8)), "image_reads": sum(1 for r in reads if IMAGE.search(r))}
@@ -87,12 +94,12 @@ def parse(path, max_bytes=50_000_000):
 
 # $ per million tokens: (input, output, cache read). From platform.claude.com/docs/en/about-claude/pricing
 # (read 2026-12-31). Newest first in each family: a version that is not listed costs as the newest of its family.
-# TODO(pilot): cache writes are taken as 1.25x input (5-minute cache), and Haiku 5.5 as a prompt up to 100,000
-# tokens (a longer one costs 5x). Refresh this table when prices change.
+# TODO(pilot): cache writes are taken as 1.25x input (5-minute cache). Refresh this table when prices change.
 PRICES = {"claude-fable-5-2": (8.0, 40.0, 0.20), "claude-fable-5-1": (10.0, 50.0, 0.25),
           "claude-opus-5-6": (4.0, 20.0, 0.20), "claude-opus-5-5": (4.0, 20.0, 0.20),
           "claude-sonnet-5-6": (2.0, 10.0, 0.10), "claude-sonnet-5-5": (2.0, 10.0, 0.10),
           "claude-haiku-5-5": (0.10, 0.50, 0.01), "claude-haiku-4-5": (1.0, 5.0, 0.10)}
+LONG_FACTOR = {"claude-haiku-5-5": 5}  # every price of a call whose prompt is over LONG_PROMPT tokens
 ASSUMED = "claude-sonnet-5-6"  # the agents' default model
 
 
@@ -110,9 +117,12 @@ def cost(rec):
     overstate cost; this weights each kind by its price."""
     key, assumed = price_key(str(rec.get("model") or ""))
     inp, out, read = PRICES[key]
-    usd = (int(rec.get("input") or 0) * inp + int(rec.get("cache_write") or 0) * inp * 1.25
-           + int(rec.get("cache_read") or 0) * read + int(rec.get("output") or 0) * out) / 1e6
-    return usd, assumed
+
+    def price(t):
+        return (int(t.get("input") or 0) * inp + int(t.get("cache_write") or 0) * inp * 1.25
+                + int(t.get("cache_read") or 0) * read + int(t.get("output") or 0) * out) / 1e6
+    # `long` is part of the totals; a record from before 0.5.2 has none
+    return price(rec) + (LONG_FACTOR.get(key, 1) - 1) * price(rec.get("long") or {}), assumed
 
 
 def record(project, role, transcript, run_id, **extra):

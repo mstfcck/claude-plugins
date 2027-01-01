@@ -48,6 +48,20 @@ class RunsTest(HookBase):
         self.assertEqual(t["reads"], [".wolfpack/tasks/S-001-1.md"])
         self.assertEqual(t["model"], "claude-sonnet-5-5")
 
+    def test_only_the_long_calls_of_haiku_cost_more(self):
+        calls = [usage(20_000, 1000, read=80_000), usage(1, 1000, read=80_000, write=20_000)]  # at, over the limit
+        for model, long_usd in (("claude-haiku-5-5", 5 * 0.0038001), ("claude-sonnet-5-6", 0.068002)):
+            path = self.transcript("t.jsonl", [assistant(f"m{i}", u, model=model) for i, u in enumerate(calls)])
+            t = runs.parse(path)
+            self.assertEqual(t["long"], {"input": 1, "output": 1000, "cache_read": 80_000, "cache_write": 20_000})
+            runs.record(self.project, "scout", path, model)
+            rec = json.loads((self.project.state / "runs.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+            short_usd = {"claude-haiku-5-5": 0.0033, "claude-sonnet-5-6": 0.058}[model]
+            self.assertAlmostEqual(runs.cost(rec)[0], short_usd + long_usd, msg=model)
+
+    def test_a_run_without_long_calls_records_none(self):
+        self.assertNotIn("long", runs.parse(self.transcript("t.jsonl", [assistant("m", usage(100_000, 5))])))
+
     def test_unreadable_transcript_records_nothing(self):
         self.assertIsNone(runs.record(self.project, "lead", str(Path(self.tmp.name) / "none.jsonl"), "s1"))
         self.assertFalse((self.project.state / "runs.jsonl").exists())
