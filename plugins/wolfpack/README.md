@@ -39,6 +39,22 @@ You are asked only at four points: the brief, the depth of the disciplines, the 
 
 The hooks do not stop the work with a question when there is a safe way: they check the command themselves, or tell Claude what to do instead. They still ask before a deploy or a release, before a merge that changes your CI files or comes after a web page tried to give Claude instructions, and before data goes to another server after Claude read the web. With `merge` at `user`, they also ask before each merge and push to `main`.
 
+## Live view
+
+See which agents work, where each slice stands, what the checks say on the current code, what the runs cost, and where work got stuck. It uses no tokens.
+
+- **In the chat:** type `/wolfpack-live`. It answers with the state of that moment, also in the Claude app when the session runs on another computer (Remote Control).
+- **As a page:** type `/wolfpack-live page` and open the link. The page updates itself every few seconds. `/wolfpack-live stop` ends it; without that it ends two hours after you close it.
+
+`/wolfpack-live` needs a Claude Code with mods (2.1.287 or newer). Without them, run `python3 <plugin folder>/scripts/wolfpack.py live` in the project, with `--page` or `--stop`.
+
+The page opens only on the computer where the session runs, and only with the key in its link. When the session runs in a container or on another computer, bring the port to yours:
+
+- **An editor or SSH:** forward port 4747, as with any other local server. For SSH: `ssh -L 4747:127.0.0.1:4747 <computer>`.
+- **Docker:** publish the port when the container is made, for example with `-p 127.0.0.1:4747:4747`, and start the page with `/wolfpack-live page --host 0.0.0.0 --port 4747`. Everyone who reaches that port and has the link can read the page. It has no encryption, so do not put it on the internet.
+
+The costs are estimates from list prices, and cover only the runs on this computer.
+
 ## Cloud sessions and Claude Projects
 
 - **Claude Code on the web (cloud sessions):** plugins installed on your computer do not reach a cloud session, and marketplaces listed in a repository's `.claude/settings.json` are not added there. Add Wolfpack to your claude.ai account (claude.ai/customize/plugins, add the marketplace `mstfcck/claude-plugins`), then start a new session. Whether a plugin's hooks run there as they do on your computer is not verified yet: repository hooks and deny rules come along only in a session with one repository, and coordinator threads read neither. Until it is checked, treat CI (`wolfpack.py init --ci`) as the gate that always runs. Commit `.wolfpack/` so the next session continues from it.

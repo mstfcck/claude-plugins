@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wolfpack</title>
+<style>
+:root { color-scheme: light dark; --bg: #f5f4ef; --card: #fff; --fg: #1f1e1c; --dim: #625f58; --line: #dcd9d0;
+  --good: #2c7a39; --bad: #ab2b3f; --warn: #835b00; --live: #b04f2d; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1c1b19; --card: #262522; --fg: #eceae4; --dim: #aba89f;
+  --line: #45433d; --good: #6cc17a; --bad: #ff8095; --warn: #e5b454; --live: #e08a68; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 16px; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0 auto 16px; max-width: 1120px; }
+h1 { font-size: 20px; margin: 0; } h2 { font-size: 15px; margin: 0 0 8px; }
+main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; max-width: 1120px; margin: auto; align-items: start; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+section.ask { border-color: var(--warn); grid-column: 1 / -1; } .ask h2 { color: var(--warn); }
+ul { list-style: none; margin: 0; padding: 0; } li { padding: 3px 0; }
+.row { display: flex; gap: 8px; } .row > :nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row > :last-child { text-align: right; } .mark { width: 1.1em; flex: none; text-align: center; }
+.dim { color: var(--dim); } .small { font-size: 13px; } .num { font-variant-numeric: tabular-nums; }
+.good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); } .live { color: var(--live); }
+progress { width: 100%; height: 6px; margin: 2px 0 8px; accent-color: var(--live); display: block; }
+h2 + p, p { margin: 0 0 6px; } h2:not(:first-child) { margin-top: 16px; }
+</style>
+</head>
+<body>
+<header><h1 id="name">Wolfpack</h1><span id="note" class="dim small" role="status">Loading</span></header>
+<main id="main"></main>
+<script>
+"use strict";
+const key = new URLSearchParams(location.search).get("key") || "";
+// All text goes in as text, never as HTML: titles and questions come from the project.
+const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
+const row = (mark, cls, name, right) => el("li", "row", el("span", "mark " + cls, mark), el("span", "", name), el("span", "dim num", right));
+const plain = (name, right) => row("", "", name, right);
+const card = (title, ...kids) => el("section", "", el("h2", "", title), ...kids);
+const bar = (value, max, label) => { const p = el("progress"); p.max = Math.max(max, 1e-9); p.value = value; p.setAttribute("aria-label", label); return p; };
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? Math.round(n / 1000) + "k" : String(n);
+const span = s => s < 60 ? s + "s" : s < 3600 ? Math.floor(s / 60) + "m " + s % 60 + "s" : Math.floor(s / 3600) + "h " + Math.floor(s % 3600 / 60) + "m";
+const STATES = { done: ["✓", "good", "done"], blocker: ["✕", "bad", "found a blocker"], partial: ["◐", "dim", "continued"],
+  user: ["?", "warn", "needs you"], weigh: ["!", "warn", "cost is weighed"], running: ["●", "live", "running"],
+  report: ["○", "warn", "started, no report yet"], open: ["○", "dim", "waiting"] };
+const CHECKS = { passed: ["✓", "good", "passed"], failed: ["✕", "bad", "failed"], stale: ["○", "warn", "code changed since"],
+  missing: ["○", "dim", "not run yet"], undecided: ["?", "warn", "could not decide"] };
+
+function slice(x) {
+  const ready = x.steps.filter(s => ["done", "blocker", "partial"].includes(s.state)).length;
+  const out = card(`${x.id} ${x.title}`, el("p", "dim small", `${ready} of ${x.steps.length} steps`), bar(ready, x.steps.length, "Steps"));
+  out.append(el("ul", "", ...x.steps.map(s => { const [m, c, w] = STATES[s.state];
+    return row(m, c, `${s.role} · ${s.mode}${s.rereview ? " (re-review)" : ""}`, s.calls ? `${w} · ${s.calls} calls` : w); })));
+  out.append(el("h2", "", "Checks on the current code"), el("ul", "", ...x.checks.map(k => { const [m, c, w] = CHECKS[k.state]; return row(m, c, k.name, w); })));
+  if (x.rounds) out.append(el("p", "dim small", `Failed check rounds: ${x.rounds} of ${x.max_rounds}`));
+  return out;
+}
+
+function draw(d) {
+  document.getElementById("name").textContent = `Wolfpack · ${d.project}`;
+  document.title = `${d.slices.some(x => x.question) ? "? " : d.agents.length ? "● " : ""}Wolfpack · ${d.project}`;
+  const out = [];
+  for (const x of d.slices) if (x.question) { const c = card(`${x.id} waits for you`, el("p", "", x.question)); c.classList.add("ask"); out.push(c); }
+  out.push(card(d.agents.length ? `Agents at work (${d.agents.length})` : "Agents at work", d.agents.length
+    ? el("ul", "", ...d.agents.map(a => row("●", "live", `${a.role} ${a.mode} · ${a.task}`, span(a.seconds)))) : el("p", "dim", "None runs now.")));
+  out.push(...d.slices.map(slice));
+  if (!d.slices.length) out.push(card("Slice", el("p", "dim", d.mode === "discover" ? "Discovery: the brief is not sealed yet." : "No slice is open.")));
+  const total = d.roles.reduce((n, r) => n + r.usd, 0), most = Math.max(...d.roles.map(r => r.usd), 0);
+  out.push(card("Cost on this computer", el("p", "dim small", d.roles.length ? `About $${total.toFixed(2)}, an estimate from list prices` : "No run is recorded yet."),
+    el("ul", "", ...d.roles.map(r => el("li", "", el("div", "row", el("span"), el("span", "", r.name), el("span", "num", `$${r.usd.toFixed(2)}${r.assumed ? " ?" : ""}`)),
+      bar(r.usd, most, `Cost of ${r.name}`),
+      el("div", "dim small", `${r.runs} runs · ${r.calls} calls · ${short(r.output)} output tokens · largest context ${short(r.peak)} · ${r.read ? Math.round(100 * r.cached / r.read) : 0}% from cache`),
+      el("div", "dim small", r.models.join(", ")))))));
+  out.push(card("Totals", el("ul", "", plain("Slices done", String(d.done)), plain("Slices not started or parked", String(d.open)),
+    plain("Backlog", `P0 ${d.backlog.P0} · P1 ${d.backlog.P1} · P2 ${d.backlog.P2}`))));
+  const stuck = d.stuck.map(s => plain(s.label, String(s.count)));
+  if (d.waits.count) stuck.push(plain("Waited for you", `${d.waits.count} times · ${d.waits.hours} h`));
+  out.push(card("Where work got stuck", stuck.length ? el("ul", "", ...stuck) : el("p", "dim", "Nothing is recorded.")));
+  document.getElementById("main").replaceChildren(...out);
+}
+
+let last = "";
+async function tick() {
+  const note = document.getElementById("note");
+  try {
+    const answer = await fetch("data?key=" + encodeURIComponent(key), { cache: "no-store" });
+    if (!answer.ok) throw new Error(String(answer.status));
+    const body = await answer.text();
+    if (body !== last) { draw(JSON.parse(body)); last = body; }
+    note.className = "dim small"; note.textContent = "Live";
+  } catch {
+    note.className = "warn small"; note.textContent = "Not connected: this is the last state. Run /wolfpack-live page to start it again.";
+  }
+  setTimeout(tick, document.hidden ? 15000 : 3000);
+}
+tick();
+</script>
+</body>
+</html>
