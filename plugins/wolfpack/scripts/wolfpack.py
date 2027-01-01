@@ -2191,6 +2191,9 @@ def cmd_stats(args):
 def cmd_live(args):
     """What Wolfpack does now: text for the chat, or a page in the browser. No model, and no change to the records."""
     project = project_of(args)
+    if args.json:  # for hooks/live.tsx, which draws it
+        say(json.dumps(live.snapshot(project) if project.initialized else None, ensure_ascii=False))
+        return 0
     if not project.initialized:
         say(f"Wolfpack is not set up in {project.root} (no .wolfpack/).")
         return 0
@@ -2482,6 +2485,7 @@ def parser():
     what = p.add_mutually_exclusive_group()
     what.add_argument("--page", action="store_true", help="serve it as a page that updates itself, and print the link")
     what.add_argument("--stop", action="store_true", help="end the page")
+    what.add_argument("--json", action="store_true", help="the same as data")
     what.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--host", help="the address to serve on (default: 127.0.0.1, this computer only)")
     p.add_argument("--port", type=int, help=f"default: the first free one from {live.PORT}")

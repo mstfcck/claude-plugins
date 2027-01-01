@@ -1,5 +1,6 @@
 """The live view: the same snapshot as text for the chat and as a page that only its link opens."""
 import json
+import re
 import sys
 import threading
 import time
@@ -65,6 +66,20 @@ class SnapshotTest(NextBase):
         out = self.wp("live")
         self.assertIn("> **S-001 waits for you:** Which mail service?", out)
         self.assertLess(out.index("Which mail"), out.index("Agents at work"))
+
+    def test_the_data_for_the_pane_has_the_declared_fields(self):
+        self.run_rec("a")
+        data = json.loads(self.wp("live", "--json"))
+        types = (live.PAGE.parents[2] / "types" / "index.d.ts").read_text(encoding="utf-8")
+        for part in (data, data["slices"][0], data["slices"][0]["steps"][0], data["slices"][0]["checks"][0]):
+            self.assertTrue({"project", "title", "role", "name"} & set(part))
+        declared = re.search(r"export type Snapshot = \{(.*?)\n\}", types, re.S).group(1)
+        self.assertLessEqual(set(re.findall(r"^  (\w+):", declared, re.M)), set(data))
+        declared = re.search(r"export type Slice = \{(.*?)\n\}", types, re.S).group(1)
+        self.assertLessEqual(set(re.findall(r"^  (\w+):", declared, re.M)), set(data["slices"][0]))
+        for name, states in (("StepState", live.STATES), ("CheckState", live.CHECKS)):
+            line = re.search(rf"export type {name} = (.*)", types).group(1)
+            self.assertEqual(set(re.findall(r"'(\w+)'", line)), set(states))
 
     def test_text_of_the_project_cannot_add_markup(self):
         self.wp("slice", "await", "Pick | one\n\n# [here](http://x) <img>")

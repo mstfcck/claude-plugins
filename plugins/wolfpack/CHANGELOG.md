@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2027-01-01
+
+### Added
+
+- A row above the prompt shows what Wolfpack does now: the open slice and its steps, the agents at work, the checks, the cost, and a question that waits for you. It has buttons for the details, the next step and the pane. `/wolfpack-live band` hides it or brings it back.
+- `/wolfpack-live` opens a pane beside the chat that updates itself. Where the app cannot draw a pane, as in Claude Desktop over Remote Control when we tested it, it answers in the chat as before, and the summary goes to the status line.
+
+None of this uses tokens.
+
 ## [0.7.1] - 2027-01-01
 
 ### Changed
