@@ -6,7 +6,7 @@ A product-engineering team for Claude Code. Wolfpack takes an idea or an existin
 
 ## Install
 
-Needs Python 3.11 or newer as `python3`, and git. On an older Python, Wolfpack's checks are off and it says so when a session starts.
+Needs a complete Python 3.11 or newer as `python3`, and git. On an older Python, or one without its whole standard library, Wolfpack's checks are off and it says so when a session starts.
 
 ```bash
 claude plugin install wolfpack --marketplace mstfcck/claude-plugins

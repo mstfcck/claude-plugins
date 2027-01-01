@@ -4,21 +4,31 @@
 Quiet on success. Outside a Wolfpack project only the global policy rules run. A crash fails open
 (logged to .wolfpack/state/logs/issues.jsonl), except a Bash call, which then goes to the user (`ask`).
 """
-import hashlib
 import json
 import os
-import re
-import shlex
-import statistics
-import subprocess
 import sys
-import time
 from pathlib import Path
 
-if sys.version_info < (3, 11):  # before the wplib imports; keep this file readable for older versions
-    _event = sys.argv[1] if len(sys.argv) > 1 else ""
+_why = None  # why Wolfpack cannot run on this Python; keep this part readable for older versions
+if sys.version_info < (3, 11):
     _why = (f"Wolfpack needs Python 3.11 or newer, but `python3` is {sys.version_info[0]}.{sys.version_info[1]}. "
             "Its checks are off until you install a newer Python and restart Claude Code.")
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import hashlib
+        import re
+        import shlex
+        import subprocess
+        import time
+
+        from wplib import fm, forms, gitfp, memory, paths, policy, profile, receipts, runs, shell, store, upgrade
+    except ImportError as exc:  # a Python without its whole standard library
+        _why = (f"Wolfpack cannot start with {sys.executable}: {exc}. This Python is not complete. Wolfpack's checks "
+                "are off until you install a complete Python 3.11 or newer as `python3` and restart Claude Code.")
+
+if _why:
+    _event = sys.argv[1] if len(sys.argv) > 1 else ""
     if _event == "SessionStart":
         print(json.dumps({"systemMessage": _why, "hookSpecificOutput": {
             "hookEventName": _event, "additionalContext": _why}}))
@@ -32,10 +42,6 @@ if sys.version_info < (3, 11):  # before the wplib imports; keep this file reada
             print(json.dumps({"hookSpecificOutput": {"hookEventName": _event, "permissionDecision": "ask",
                                                      "permissionDecisionReason": _why}}))
     sys.exit(0)
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from wplib import fm, forms, gitfp, memory, paths, policy, profile, receipts, runs, shell, store, upgrade  # noqa: E402
 
 DIGEST_CHARS = 1200
 # Spec §8: the rules the lead needs even when the router skill is not loaded. Mechanical: every session has them.
@@ -281,7 +287,7 @@ def call_budget(project, mode):
                    if r.get("role") == "builder" and r.get("mode") == mode and r.get("calls"))
     if len(calls) < 3:
         return BUDGET_DEFAULT, "the default"
-    mid = statistics.median(calls)
+    mid = runs.median(calls)
     return max(int(BUDGET_TIMES * mid), 20), f"{BUDGET_TIMES}x the median {int(mid)} of builder/{mode}"
 
 
