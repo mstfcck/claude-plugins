@@ -10,7 +10,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_hooks import hook  # noqa: E402
 from test_upgrade import SetupBase  # noqa: E402
-from wplib import tools  # noqa: E402
+from wplib import paths, tools  # noqa: E402
 
 
 class ToolsTest(SetupBase):
@@ -106,6 +106,16 @@ class ToolsTest(SetupBase):
         self.assertIn("dev container: .devcontainer/devcontainer.json", out)
         self.assertIn("ask before you install", out)
         self.assertEqual(sorted(self.root.rglob("*")), before)
+
+    def test_reading_the_plugins_own_files_needs_no_question(self):
+        own = paths.PLUGIN_ROOT / "skills" / "wolfpack" / "playbooks" / "adapt.md"
+        (self.root / "link.md").symlink_to(own)
+        self.put("secret.txt")
+        for path, allowed in ((own, True), (paths.PLUGIN_ROOT / ".." / "x.md", False), (self.root / "secret.txt", False),
+                              (f"{paths.PLUGIN_ROOT}-other/a.md", False), ("adapt.md", False), (None, False)):
+            call = {"cwd": str(self.root), "tool_name": "Read", "tool_input": {"file_path": path and str(path)}}
+            self.assertEqual('"allow"' in json.dumps(hook.on_pre_tool(call)), allowed, path)
+            self.assertNotIn('"allow"', json.dumps(hook.on_pre_tool({**call, "tool_name": "Edit"})))
 
     def test_the_lead_may_write_the_dev_container_without_a_warning(self):
         self.setup_ok()

@@ -38,7 +38,7 @@ class SnapshotTest(NextBase):
         self.assertEqual([(a["role"], a["mode"], a["task"]) for a in s["agents"]], [("builder", "code", "S-001-1")])
         self.assertEqual(s["slices"][0]["steps"][0]["state"], "running")
         out = live.text(s)
-        for part in ("Agents at work: 1", "● builder code · S-001-1 · 1m 4s", "S-001 Password", "builder code: running",
+        for part in ("**Agents at work:** 1", "| builder code | S-001-1 | 1m 4s |", "S-001 Password", "| builder code | ● running |",
                      "○ unit (not run yet)"):
             self.assertIn(part, out)
         self.assertEqual(self.contents(), before)
@@ -63,8 +63,18 @@ class SnapshotTest(NextBase):
     def test_a_question_stands_first(self):
         self.wp("slice", "await", "Which mail service?")
         out = self.wp("live")
-        self.assertIn("? S-001 waits for you: Which mail service?", out)
+        self.assertIn("> **S-001 waits for you:** Which mail service?", out)
         self.assertLess(out.index("Which mail"), out.index("Agents at work"))
+
+    def test_text_of_the_project_cannot_add_markup(self):
+        self.wp("slice", "await", "Pick | one\n\n# [here](http://x) <img>")
+        out = self.wp("live")
+        self.assertIn(r"Pick \| one \# \[here\](http://x) \<img\>", out)
+        self.assertIn(r"Password \<b\>reset\</b\>", out)
+
+    def test_a_worktree_has_the_name_of_its_project(self):
+        self.assertEqual(live.name_of(Path("/w/shop/.claude/worktrees/bridge-1")), "shop")
+        self.assertEqual(live.name_of(Path("/w/shop")), "shop")
 
     def test_the_time_limit_is_the_one_of_the_hooks(self):
         self.assertEqual(live.RUNNING_TTL, hook.RUNNING_TTL)

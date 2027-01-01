@@ -2,6 +2,18 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2027-01-01
+
+### Changed
+
+- `/wolfpack-live` answers with headings and tables instead of plain lines, and ends with the commands that go on from there.
+
+### Fixed
+
+- Claude Code no longer asks before Claude reads Wolfpack's own instructions, such as a playbook. Your project's files and everything else follow your permission settings as before.
+- In a session with its own worktree, `/wolfpack-live` shows the name of the project, not of the worktree folder.
+- The cost in the live view is named for what it is: the runs in this checkout, not all runs on the computer.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added

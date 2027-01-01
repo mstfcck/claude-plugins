@@ -65,7 +65,7 @@ function draw(d) {
   out.push(...d.slices.map(slice));
   if (!d.slices.length) out.push(card("Slice", el("p", "dim", d.mode === "discover" ? "Discovery: the brief is not sealed yet." : "No slice is open.")));
   const total = d.roles.reduce((n, r) => n + r.usd, 0), most = Math.max(...d.roles.map(r => r.usd), 0);
-  out.push(card("Cost on this computer", el("p", "dim small", d.roles.length ? `About $${total.toFixed(2)}, an estimate from list prices` : "No run is recorded yet."),
+  out.push(card("Cost in this checkout", el("p", "dim small", d.roles.length ? `About $${total.toFixed(2)}, an estimate from list prices` : "No run is recorded yet."),
     el("ul", "", ...d.roles.map(r => el("li", "", el("div", "row", el("span"), el("span", "", r.name), el("span", "num", `$${r.usd.toFixed(2)}${r.assumed ? " ?" : ""}`)),
       bar(r.usd, most, `Cost of ${r.name}`),
       el("div", "dim small", `${r.runs} runs · ${r.calls} calls · ${short(r.output)} output tokens · largest context ${short(r.peak)} · ${r.read ? Math.round(100 * r.cached / r.read) : 0}% from cache`),
