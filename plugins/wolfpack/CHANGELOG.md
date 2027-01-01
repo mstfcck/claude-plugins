@@ -2,6 +2,14 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2027-01-01
+
+### Added
+
+- `/wolfpack:setup` looks for the tools that your project needs and that are not on this computer. It reads them from your project's files (for example `package.json`, `.nvmrc`, `pyproject.toml`, `go.mod`, `build.gradle`) and from the commands in the profile, shows you one list with the reason and the install command for each, and installs them after your yes. In a dev container it also adds them to `.devcontainer/`, so that a rebuild keeps them.
+- When Wolfpack cannot start because of the Python on this computer, `/wolfpack:setup` offers to install a complete one.
+- `wolfpack.py tools` shows the same list and installs nothing.
+
 ## [0.6.1] - 2027-01-01
 
 ### Fixed

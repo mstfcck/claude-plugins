@@ -75,7 +75,7 @@ The challenger is the verifier's `product` lens applied to the brief, with its o
 
 - Loop: `wp next` → start the named agent with the named model and the prompt `Task: <path>` → read the three-line reply → `wp next`.
 - Reads reports and verdicts, not code. Trusts receipts.
-- Writing outside `.wolfpack/` from the main thread gets a PreToolUse warning (`lead-scope`, a convention rule). Whether it becomes `deny` is decided after the pilot (§19). The hook knows the main thread by the absence of `agent_id`. `prototypes/**` is exempt, for the design route below.
+- Writing outside `.wolfpack/` from the main thread gets a PreToolUse warning (`lead-scope`, a convention rule). Whether it becomes `deny` is decided after the pilot (§19). The hook knows the main thread by the absence of `agent_id`. `prototypes/**` is exempt, for the design route below, and `.devcontainer/`, for the tools that setup installs.
 - Design in Claude Design: the builder has the Artifact and Skill tools and the `claude-artifacts` MCP tools, so in a session with Claude Design it draws the concepts as artboards on one canvas, exports the chosen ones into `prototypes/<slice>/` and puts the link in `spec.md`. Hand-written HTML is the fallback without a design tool. The verifier reads the canvas for `lens:design`. When the builder had no design tool but the lead's session has one, the lead redoes the design step with it (`playbooks/design-tool.md`): the plan from `design.md` section 1, 2–3 directions, the user's pick recorded (with `slice await` when they need time), the key flows, then the hand-off files. `wp next` names both routes on every design step, and the code step waits for the pick. Before the first publish the lead suggests one allow rule, because each publish asks for permission. When no tool can show the canvas, the report says "not looked at, checked from source".
 - When a host or tool instruction conflicts with Wolfpack's, the lead names the conflict to the user and lets them choose.
 
@@ -254,6 +254,7 @@ User level (`${CLAUDE_PLUGIN_DATA}/user.md`, ≤ 1,400 chars): communication pre
 |---|---|
 | `init [--mode] [--ci]` | Creates `.wolfpack/` from the templates (`auto`: an empty folder starts in `discover`). Never overwrites. Refuses a folder inside another repository unless empty. `--ci` adds the PR workflow |
 | `setup` | `init` for a project without `.wolfpack/`. Otherwise brings it to the installed version (`wplib/upgrade.py`): migrates the state, then compares the project with the templates and adds missing folders, files, frontmatter fields, required sections and `.gitignore` lines. It only adds. It lists, and does not touch, what needs a judgement: a missing discipline row, a section that a sealed brief lacks (adding it would change the sealed hash), a slice in work that does not fit its template, an old `ci/` copy. Finished slices, tasks and reports are history. Safe to repeat; records `setup_version`. `--convert`: after the user's yes, moves state of the version line before 0.1.0 (format 2) to this one |
+| `tools` | What the project needs on this computer, with evidence (`wplib/tools.py`): git, the commands its manifests, lock files and version files ask for (root and two folder levels), and the first word of each profile command. Per command `missing`, `compare` (a version the lead has to judge) or `ok`. Installs nothing and writes nothing: the lead installs after the user's yes (adapt playbook, Tools) and records it in `.devcontainer/`, which `lead-scope` allows. Names come from the plugin's own table or the profile, never from free text in the repository |
 | `status [--json] [--soft] [--timeline [S-NNN]]` | Mode, seal, active slice with its checks and steps, open questions, last decisions, issues, chain; `--timeline`: per step, when its task was written, its agent runs, model calls and tokens, and its state |
 | `next [id] [--redo] [--continue] [--fix "<what>"]` | §6.3; `--fix` adds a fix step to a slice whose steps are all done (a small P1); reviews carry over it as over any small edit |
 | `research <topic> --question [--purpose] [--model]` | A scout task |
@@ -401,7 +402,7 @@ plugins/wolfpack/
 ├── agents/{builder,challenger,scout,verifier}.md
 ├── hooks/hooks.json
 ├── scripts/wolfpack.py, wolfpack_hook.py, wplib/ (paths, fm, forms, store, receipts, gitfp, profile,
-│            policy, shell, memory, records, tasks, runs)
+│            policy, shell, memory, records, tasks, runs, tools)
 ├── policy/default-policy.json
 ├── templates/
 └── evals/

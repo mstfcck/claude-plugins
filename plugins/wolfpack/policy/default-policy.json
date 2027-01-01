@@ -30,7 +30,7 @@
                 "wolfpack:challenger": ".wolfpack/reviews/"},
      "reason": "Subagents write only their own output; the main thread owns .wolfpack/."},
     {"id": "lead-scope", "kind": "convention", "scope": "project", "check": "lead-scope", "decision": "warn",
-     "except": ["prototypes/**"],
+     "except": ["prototypes/**", ".devcontainer/**", ".devcontainer.json"],
      "reason": "You lead: product files are the builder's. Give this change to `wolfpack:builder` through a slice and `wp next`; if you must write it yourself, tell the user why."},
     {"id": "frozen-tests", "kind": "convention", "scope": "project", "check": "frozen-tests", "decision": "warn",
      "reason": "These acceptance tests were approved by the user and define done. Do not change them to make code pass; a test that is wrong is a question for the user (`wp next` sends any change back to them)."},
