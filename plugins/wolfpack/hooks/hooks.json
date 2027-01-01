@@ -1,6 +1,6 @@
 {
   "description": "Wolfpack: one dispatcher for every event. Quiet on success.",
-  "modules": ["./live.ts"],
+  "modules": ["./live.tsx"],
   "hooks": {
     "SessionStart": [
       {"hooks": [{"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/wolfpack_hook.py", "SessionStart"], "timeout": 30}]}

@@ -43,7 +43,9 @@ The hooks do not stop the work with a question when there is a safe way: they ch
 
 See which agents work, where each slice stands, what the checks say on the current code, what the runs cost, and where work got stuck. It uses no tokens.
 
-- **In the chat:** type `/wolfpack-live`. It answers with the state of that moment, also in the Claude app when the session runs on another computer (Remote Control).
+- **Above the prompt:** in a Wolfpack project a row shows the open slice, its steps, the agents, the checks and the cost. `Details` shows more, `Next step` runs `/wolfpack:next`, and `Open` opens the pane. `/wolfpack-live band` hides the row or brings it back.
+- **In a pane:** type `/wolfpack-live`. The pane stands beside the chat and updates itself while Wolfpack works.
+- **In the chat:** where the app cannot draw a pane, `/wolfpack-live` answers with the state of that moment as tables, and a status line takes the place of the row if the app shows one. In our tests that was so in Claude Desktop when the session ran on another computer (Remote Control).
 - **As a page:** type `/wolfpack-live page` and open the link. The page updates itself every few seconds. `/wolfpack-live stop` ends it; without that it ends two hours after you close it.
 
 `/wolfpack-live` needs a Claude Code with mods (2.1.287 or newer). Without them, run `python3 <plugin folder>/scripts/wolfpack.py live` in the project, with `--page` or `--stop`.

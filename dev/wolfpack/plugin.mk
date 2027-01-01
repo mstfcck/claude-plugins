@@ -4,7 +4,7 @@ ARM  ?= wolfpack
 PART ?=
 EVAL_FLAGS_wolfpack = --scaffold --allow-tools Bash Edit Write
 
-.PHONY: bill-wolfpack scaffolds-wolfpack scaffolds-check-wolfpack ablation-wolfpack compare-wolfpack
+.PHONY: bill-wolfpack scaffolds-wolfpack scaffolds-check-wolfpack ablation-wolfpack compare-wolfpack mod-wolfpack
 
 check-wolfpack: bill-wolfpack scaffolds-check-wolfpack
 eval-wolfpack ablation-wolfpack: scaffolds-check-wolfpack
@@ -28,3 +28,8 @@ ablation-wolfpack:
 ## compare-wolfpack ARM=wolfpack|plain : The export feature with Wolfpack or plain Claude (costs money)
 compare-wolfpack:
 	$(PY) dev/wolfpack/bench/feature_compare.py $(ARM) $(RUNS)
+
+## mod-wolfpack : Test the pane and the row above the prompt (needs Claude Code; no model, no cost)
+mod-wolfpack:
+	@d=$$(mktemp -d) && trap 'rm -rf "$$d"' EXIT && cp -R plugins/wolfpack "$$d/wolfpack" && \
+	cp -R dev/wolfpack/tests/mod "$$d/wolfpack/tests" && claude plugin validate "$$d/wolfpack" && claude plugin test "$$d/wolfpack"
