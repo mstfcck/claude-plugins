@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2027-01-01
+
+### Fixed
+
+- Wolfpack works on small Python installations that leave out the `statistics` module. Before, `/wolfpack-live` and every other command stopped there with a long error text, and Wolfpack's checks were off without a warning.
+- When another part of Python is missing, Wolfpack now says which one and what to install. It warns when a session starts, and in a Wolfpack project it asks you before each Bash command, as it already did on a Python that is too old.
+
 ## [0.6.0] - 2027-01-01
 
 ### Added

@@ -280,7 +280,7 @@ User level (`${CLAUDE_PLUGIN_DATA}/user.md`, ≤ 1,400 chars): communication pre
 
 **Format changes.** Adding a file, a section or a field needs only the template: `setup` adds it. A change that adding cannot express (a renamed section, another ledger shape) raises `SCHEMA_VERSION` and gets a step in `MIGRATIONS`. State with a higher schema than the installed version knows was written by a newer Wolfpack: every command that writes refuses, reading works, and the digest asks for a plugin update. The hooks keep guarding and recording. Format 2 belongs to the private version line before 0.1.0 (`OLD_LINE` in `store.py`), so the next format here is 3; `setup --convert` takes such a project over.
 
-Exit codes: 0 done, 1 refused (with the reason), 2 usage error. Writes are atomic under a re-entrant cross-process lock. Python 3.11+ (the oldest version with official support), standard library only. On an older Python the CLI refuses, SessionStart warns, and in a Wolfpack project each Bash call asks the user.
+Exit codes: 0 done, 1 refused (with the reason), 2 usage error. Writes are atomic under a re-entrant cross-process lock. Python 3.11+ (the oldest version with official support), standard library only. On an older Python, or one where an import fails (a small installation without the whole standard library), the CLI refuses, SessionStart warns, and in a Wolfpack project each Bash call asks the user.
 
 ### 7.6 Parallel slices
 

@@ -27,6 +27,13 @@ ROUTER = "wolfpack"
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp)$", re.I)  # a Read of one costs much more than text
 
 
+def median(values):
+    """The middle value. Not from the `statistics` module: some small Python installations leave it out."""
+    values = sorted(values)
+    half = len(values) // 2
+    return values[half] if len(values) % 2 else (values[half - 1] + values[half]) / 2
+
+
 def _skill_name(block):
     value = (block.get("input") or {}).get("skill") or (block.get("input") or {}).get("command") or ""
     return str(value).lstrip("/").split(":")[-1].strip()

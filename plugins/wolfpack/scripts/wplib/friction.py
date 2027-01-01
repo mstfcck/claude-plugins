@@ -5,7 +5,6 @@ so the user can read it and send it to the Wolfpack maintainers.
 """
 import heapq
 import re
-import statistics
 from collections import Counter
 from datetime import datetime
 
@@ -118,7 +117,7 @@ def heavy_runs(project, since=None):
     for name, items in groups.items():
         if len(items) < 3:
             continue
-        mid = statistics.median(t for t, _ in items)
+        mid = runs.median(t for t, _ in items)
         out += [(t / mid, f"{rec.get('task') or rec.get('run')} {name}: ${t:.2f} (median ${mid:.2f})"
                  + _source(rec, slices))
                 for t, rec in items if mid and t > HEAVY * mid]

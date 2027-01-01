@@ -29,26 +29,34 @@
 
 Exit codes: 0 done, 1 refused (the message says why), 2 usage error.
 """
-import argparse
-import contextlib
-import hashlib
-import json
-import os
-import re
-import shutil
-import subprocess
 import sys
-import time
-from pathlib import Path
 
 if sys.version_info < (3, 11):  # before the wplib imports; keep this file readable for older versions
     print(f"refused: Wolfpack needs Python 3.11 or newer, but this is {sys.version_info[0]}.{sys.version_info[1]}. "
           "Install a newer Python so that `python3` runs it, then restart Claude Code.")
     sys.exit(0 if "--soft" in sys.argv else 1)
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import argparse
+    import contextlib
+    import hashlib
+    import json
+    import os
+    import re
+    import shutil
+    import subprocess
+    import time
+    from pathlib import Path
 
-from wplib import fm, forms, friction, gitfp, live, memory, merging, paths, profile, receipts, records, runs, store, tasks, upgrade  # noqa: E402
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+    from wplib import fm, forms, friction, gitfp, live, memory, merging, paths, profile, receipts, records, runs, store, tasks, upgrade
+except ImportError as exc:  # a Python without its whole standard library
+    if __name__ != "__main__":
+        raise  # the hook imports this file, and handles the error itself
+    print(f"refused: Wolfpack cannot start with {sys.executable}: {exc}. This Python is not complete. "
+          "Install a complete Python 3.11 or newer so that `python3` runs it, then restart Claude Code.")
+    sys.exit(0 if "--soft" in sys.argv else 1)
 
 PLACEHOLDERS = {".git", ".claude", ".gitkeep", ".DS_Store", ".wolfpack", ".idea", ".vscode"}
 REQUIRED_BRIEF = ["Problem", "Users", "Platforms", "MVP scope"]
