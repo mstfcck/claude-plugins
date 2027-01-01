@@ -383,6 +383,12 @@ def place_of(ctx):
     return f"{ext} · {parts[0]}/" if len(parts) > 1 else f"{ext} · root"
 
 
+def own_file(path):
+    """True for a file in the plugin's own folder: its skills send Claude there, and Claude Code would ask each time."""
+    root = os.path.realpath(paths.PLUGIN_ROOT)
+    return bool(path) and "\0" not in path and os.path.isabs(path) and os.path.realpath(path).startswith(root + os.sep)
+
+
 def on_pre_tool(inp):
     tool = inp.get("tool_name", "")
     tool_input = inp.get("tool_input") or {}
@@ -396,7 +402,10 @@ def on_pre_tool(inp):
     if proj and tool == "Bash" and not note:
         note = owner_note(proj, inp, tool_input.get("command", ""))
     if tool in READ_ONLY:  # matched only to count the builder's calls
-        return specific("PreToolUse", additionalContext=note) if note else None
+        out = {"additionalContext": note} if note else {}
+        if tool == "Read" and own_file(tool_input.get("file_path")):
+            out |= {"permissionDecision": "allow", "permissionDecisionReason": "A file of the Wolfpack plugin"}
+        return specific("PreToolUse", **out) if out else None
     ledger = store.load_ledger(proj) if proj else {}
     pol = policy.load(proj)
     ctx = policy.Context(tool, tool_input, proj, ledger, cwd=inp.get("cwd"), agent_id=inp.get("agent_id"),

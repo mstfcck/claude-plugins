@@ -53,7 +53,7 @@ The page opens only on the computer where the session runs, and only with the ke
 - **An editor or SSH:** forward port 4747, as with any other local server. For SSH: `ssh -L 4747:127.0.0.1:4747 <computer>`.
 - **Docker:** publish the port when the container is made, for example with `-p 127.0.0.1:4747:4747`, and start the page with `/wolfpack-live page --host 0.0.0.0 --port 4747`. Everyone who reaches that port and has the link can read the page. It has no encryption, so do not put it on the internet.
 
-The costs are estimates from list prices, and cover only the runs on this computer.
+The costs are estimates from list prices, and cover only the runs in this checkout: a session in a new worktree starts at zero.
 
 ## Cloud sessions and Claude Projects
 

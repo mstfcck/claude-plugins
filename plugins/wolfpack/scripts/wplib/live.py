@@ -6,6 +6,7 @@ names another address; each request needs the key in the link, so another user o
 import hmac
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -78,6 +79,15 @@ def _waits(events):
     return {"count": count, "hours": round(seconds / 3600, 1)}
 
 
+def name_of(root):
+    """The project's folder name. A session in a worktree of Claude Code has a folder with a name of its own."""
+    parts = root.parts
+    for i in range(len(parts) - 2, 0, -1):
+        if parts[i:i + 2] == (".claude", "worktrees"):
+            return parts[i - 1]
+    return root.name
+
+
 def snapshot(project, now=None):
     """Everything the text and the page show, as JSON data."""
     now = now or time.time()
@@ -119,7 +129,7 @@ def snapshot(project, now=None):
     signals = friction.collect(project)
     backlog = [row["priority"] for row in records.backlog_rows(project)]
     return {
-        "project": project.root.name, "mode": ledger.get("mode"), "at": int(now),
+        "project": name_of(project.root), "mode": ledger.get("mode"), "at": int(now),
         "agents": [{"task": task, "role": (steps.get(task) or {}).get("role") or "agent",
                     "mode": (steps.get(task) or {}).get("mode") or "", "seconds": int(now - r.get("t", now))}
                    for task, r in running.items()],
@@ -144,40 +154,53 @@ def span(seconds):
     return f"{seconds // 60}m {seconds % 60}s" if seconds < 3600 else f"{seconds // 3600}h {seconds % 3600 // 60}m"
 
 
+def _plain(value):
+    """Text from the project inside Markdown: it cannot add a link, markup, a table cell or a line."""
+    return re.sub(r"([\\`*_\[\]<>|#~])", r"\\\1", " ".join(str(value).split()))
+
+
+def _table(head, rows):
+    return ["", "| " + " | ".join(head) + " |", "|---" * len(head) + "|", *("| " + " | ".join(r) + " |" for r in rows)]
+
+
 def text(s):
-    """The snapshot in lines for the chat."""
-    out = [f"Wolfpack · {s['project']}"]
+    """The snapshot for the chat, in Markdown: Claude Code draws a command's answer that way."""
+    out = [f"**Wolfpack · {_plain(s['project'])}**"]
     for x in s["slices"]:
         if x["question"]:
-            out += ["", f"? {x['id']} waits for you: {x['question']}"]
-    out += ["", f"Agents at work: {len(s['agents']) or 'none'}"]
-    out += [f"  ● {a['role']} {a['mode']} · {a['task']} · {span(a['seconds'])}" for a in s["agents"]]
+            out += ["", f"> **{x['id']} waits for you:** {_plain(x['question'])}"]
+    out += ["", f"**Agents at work:** {len(s['agents']) or 'none'}"]
+    if s["agents"]:
+        out += _table(("Agent", "Task", "Time"),
+                      [(_plain(f"{a['role']} {a['mode']}"), _plain(a["task"]), span(a["seconds"])) for a in s["agents"]])
     for x in s["slices"]:
         ready = sum(st["state"] in ("done", "blocker", "partial") for st in x["steps"])
-        out += ["", f"{x['id']} {x['title']} · {ready} of {len(x['steps'])} steps"]
-        for st in x["steps"]:
-            mark, word = STATES[st["state"]]
-            out.append(f"  {mark} {st['role']} {st['mode']}{' (re-review)' if st['rereview'] else ''}: {word}"
-                       + (f" · {st['calls']} calls" if st["calls"] else ""))
-        out.append("  Checks: " + (" · ".join(f"{CHECKS[c['state']]} {c['name']}" + (
-            f" ({WORDS[c['state']]})" if c["state"] in WORDS else "") for c in x["checks"]) or "none"))
+        out += ["", f"**{x['id']} {_plain(x['title'])}** · {ready} of {len(x['steps'])} steps"]
+        if x["steps"]:
+            out += _table(("Step", "State", "Calls"), [
+                (_plain(f"{st['role']} {st['mode']}") + (" (re-review)" if st["rereview"] else ""),
+                 " ".join(STATES[st["state"]]), str(st["calls"] or "")) for st in x["steps"]])
+        out += ["", "**Checks:** " + (" · ".join(f"{CHECKS[c['state']]} {_plain(c['name'])}" + (
+            f" ({WORDS[c['state']]})" if c["state"] in WORDS else "") for c in x["checks"]) or "none")]
         if x["rounds"]:
-            out.append(f"  Failed check rounds: {x['rounds']} of {x['max_rounds']}")
+            out += ["", f"**Failed check rounds:** {x['rounds']} of {x['max_rounds']}"]
     if not s["slices"]:
         out += ["", "Discovery: the brief is not sealed yet." if s["mode"] == "discover" else "No slice is open."]
     b = s["backlog"]
-    out += ["", f"Slices: {s['done']} done, {s['open']} not started · Backlog: P0 {b['P0']}, P1 {b['P1']}, P2 {b['P2']}"]
+    out += _table(("Slices done", "Not started", "Backlog P0", "P1", "P2"),
+                  [tuple(str(n) for n in (s["done"], s["open"], b["P0"], b["P1"], b["P2"]))])
     if s["roles"]:
         total = sum(r["usd"] for r in s["roles"])
-        out += ["", f"Cost on this computer: about ${total:.2f} (estimate from list prices)"]
-        out += [f"  {r['name']}: ${r['usd']:.2f}{'?' if r['assumed'] else ''} · {r['runs']} runs · {short(r['output'])} output tokens"
-                for r in s["roles"][:8]]
-    stuck = [f"{x['label']} {x['count']}" for x in s["stuck"][:4]]
+        out += ["", f"**Cost in this checkout:** about ${total:.2f} (estimate from list prices)"]
+        out += _table(("Role", "Cost", "Runs", "Output tokens"), [
+            (_plain(r["name"]), f"${r['usd']:.2f}{'?' if r['assumed'] else ''}", str(r["runs"]), short(r["output"]))
+            for r in s["roles"][:8]])
+    stuck = [(x["label"], str(x["count"])) for x in s["stuck"][:4]]
     if s["waits"]["count"]:
-        stuck.append(f"Waited for you {s['waits']['count']} times, {s['waits']['hours']} h")
+        stuck.append(("Waited for you", f"{s['waits']['count']} ({s['waits']['hours']} h)"))
     if stuck:
-        out += ["", "Where work got stuck: " + " · ".join(stuck)]
-    return "\n".join(out)
+        out += _table(("Where work got stuck", "Times"), stuck)
+    return "\n".join([*out, "", "`/wolfpack-live page` opens this as a page that updates itself · `/wolfpack:status` says what comes next"])
 
 
 # --- the page -----------------------------------------------------------------------
